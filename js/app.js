@@ -1,0 +1,937 @@
+/* StringLab 界面装配：主题配色、模板面板、分隔符、文本工作区、历史、差异弹窗与图片区 */
+(function (global) {
+  'use strict';
+
+  var SL = global.SL;
+  var STORAGE_KEY = 'stringlab:prefs';
+  var HEX_RE = /^#[0-9a-f]{6}$/i;
+
+  var DEFAULT_COLORS = {
+    dark: { accent: '#2dd4bf', match: '#facc15', current: '#fb923c', diffAdd: '#34d399', diffDel: '#fb7185' },
+    light: { accent: '#0f766e', match: '#eab308', current: '#f97316', diffAdd: '#059669', diffDel: '#ef4444' }
+  };
+
+  var DELIMITERS = [
+    { id: 'comma', char: ',', label: '逗号', glyph: ',' },
+    { id: 'newline', char: '\n', label: '换行', glyph: '\\n' },
+    { id: 'slash', char: '/', label: '斜杠', glyph: '/' },
+    { id: 'backslash', char: '\\', label: '反斜杠', glyph: '\\' },
+    { id: 'pipe', char: '|', label: '竖线', glyph: '|' },
+    { id: 'space', char: ' ', label: '空格', glyph: '␠' },
+    { id: 'tab', char: '\t', label: '制表符', glyph: '\\t' },
+    { id: 'semicolon', char: ';', label: '分号', glyph: ';' },
+    { id: 'colon', char: ':', label: '冒号', glyph: ':' },
+    { id: 'cncomma', char: '，', label: '中文逗号', glyph: '，' },
+    { id: 'dunhao', char: '、', label: '顿号', glyph: '、' }
+  ];
+  var DEFAULT_DELIMITERS = ['newline', 'comma'];
+
+  var FIELD_LABELS = { helper: '1 号辅助文本', original: '2 号原始数据', processed: '3 号处理后数据' };
+  var FIELD_SHORT = { helper: '1 号', original: '2 号', processed: '3 号' };
+  var FIELD_ORDER = ['helper', 'original', 'processed'];
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function loadPrefs() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function sanitizeColors(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var out = {};
+    Object.keys(DEFAULT_COLORS.dark).forEach(function (key) {
+      if (typeof raw[key] === 'string' && HEX_RE.test(raw[key])) out[key] = raw[key].toLowerCase();
+    });
+    return Object.keys(out).length ? out : null;
+  }
+
+  function ensureArray(value) {
+    return Array.isArray(value) ? value.slice() : [];
+  }
+
+  function init() {
+    var refs = {
+      themeSwitch: byId('themeSwitch'),
+      colorInputs: SL.$$('#colorStrip input[type="color"]'),
+      resetColors: byId('resetColors'),
+      templatesLayer: byId('templatesLayer'),
+      templateContainer: byId('templateCategories'),
+      templateCount: byId('templateCount'),
+      expandAll: byId('expandAllTemplates'),
+      collapseAll: byId('collapseAllTemplates'),
+      templateToggle: byId('toggleTemplatesLayer'),
+      templateToggleLabel: byId('toggleTemplatesLayerLabel'),
+      delimiterChips: byId('delimiterChips'),
+      delimiterSelectionCount: byId('delimiterSelectionCount'),
+      splitBtn: byId('splitBtn'),
+      textGrid: byId('textGrid'),
+      helperExpandBtn: byId('helperExpandBtn'),
+      helperCollapseBtn: byId('helperCollapseBtn'),
+      helperPanel: byId('helperPanel'),
+      originalPanel: SL.$('.text-panel[data-field="original"]'),
+      processedPanel: SL.$('.text-panel[data-field="processed"]'),
+      searchInput: byId('searchInput'),
+      replaceInput: byId('replaceInput'),
+      caseToggle: byId('caseToggle'),
+      regexToggle: byId('regexToggle'),
+      prevMatch: byId('prevMatch'),
+      nextMatch: byId('nextMatch'),
+      replaceOne: byId('replaceOne'),
+      replaceAll: byId('replaceAll'),
+      countEl: byId('matchCount'),
+      messageEl: byId('findMessage'),
+      searchHighlights: byId('searchHighlights'),
+      undoBtn: byId('undoBtn'),
+      redoBtn: byId('redoBtn'),
+      diffBtn: byId('diffBtn'),
+      undoLabel: null,
+      diffDialog: byId('diffDialog'),
+      diffBody: byId('diffBody'),
+      diffSummary: byId('diffSummary'),
+      diffCloseBtn: byId('diffCloseBtn'),
+      diffCloseBtn2: byId('diffCloseBtn2'),
+      decodeImageBtn: byId('decodeImageBtn'),
+      imageToBase64Btn: byId('imageToBase64Btn'),
+      base64ToImageBtn: byId('base64ToImageBtn'),
+      textToQrBtn: byId('textToQrBtn'),
+      textToBarcodeBtn: byId('textToBarcodeBtn')
+    };
+
+    var fields = {
+      helper: byId('helperText'),
+      original: byId('originalText'),
+      processed: byId('processedText')
+    };
+    var panels = {
+      helper: refs.helperPanel,
+      original: refs.originalPanel,
+      processed: refs.processedPanel
+    };
+
+    var saved = loadPrefs();
+    var categories = SL.templates.categories();
+    var allCategoryIds = categories.map(function (cat) { return cat.id; });
+    var knownDelimiterIds = DELIMITERS.map(function (item) { return item.id; });
+
+    var state = {
+      theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
+      colors: sanitizeColors(saved.colors),
+      templatesCollapsed: saved.templatesCollapsed === true,
+      selectedDelimiters: Array.isArray(saved.delimiters)
+        ? saved.delimiters.filter(function (id, index, arr) { return knownDelimiterIds.indexOf(id) !== -1 && arr.indexOf(id) === index; })
+        : DEFAULT_DELIMITERS.slice(),
+      openCategories: Array.isArray(saved.openCategories)
+        ? saved.openCategories.filter(function (id, index, arr) { return allCategoryIds.indexOf(id) !== -1 && arr.indexOf(id) === index; })
+        : categories.filter(function (cat) { return cat.defaultOpen; }).map(function (cat) { return cat.id; })
+    };
+    var palette = {};
+
+    function savePrefs() {
+      var data = {
+        theme: state.theme,
+        templatesCollapsed: state.templatesCollapsed,
+        delimiters: state.selectedDelimiters.slice(),
+        openCategories: state.openCategories.slice()
+      };
+      if (state.colors) data.colors = Object.assign({}, state.colors);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (error) {
+        // 隐私模式或存储已满时忽略持久化失败，界面功能不受影响
+      }
+    }
+
+    /* ----------------------------------------------------------------------
+     * 主题与配色
+     * -------------------------------------------------------------------- */
+
+    function currentPalette() {
+      return Object.assign({}, DEFAULT_COLORS[state.theme], state.colors || {});
+    }
+
+    function applyPalette(syncInputs) {
+      palette = currentPalette();
+      var root = document.documentElement;
+      var dark = state.theme === 'dark';
+      var accentRgb = SL.hexToRgb(palette.accent) || { r: 45, g: 212, b: 191 };
+      root.style.setProperty('--accent', palette.accent);
+      root.style.setProperty('--accent-rgb', accentRgb.r + ', ' + accentRgb.g + ', ' + accentRgb.b);
+      root.style.setProperty('--accent-soft', SL.rgba(palette.accent, dark ? 0.12 : 0.09));
+      root.style.setProperty('--accent-contrast', SL.relativeLuminance(palette.accent) > 0.42 ? '#041b18' : '#ffffff');
+      root.style.setProperty('--glow-1', SL.rgba(palette.accent, dark ? 0.10 : 0.09));
+      root.style.setProperty('--hl-match', palette.match);
+      root.style.setProperty('--hl-current', palette.current);
+      root.style.setProperty('--hl-diff-add', palette.diffAdd);
+      root.style.setProperty('--hl-diff-del', palette.diffDel);
+      root.style.setProperty('--hl-match-bg', SL.rgba(palette.match, dark ? 0.30 : 0.38));
+      root.style.setProperty('--hl-current-bg', SL.rgba(palette.current, dark ? 0.56 : 0.50));
+      root.style.setProperty('--hl-diff-add-bg', SL.rgba(palette.diffAdd, dark ? 0.14 : 0.16));
+      root.style.setProperty('--hl-diff-del-bg', SL.rgba(palette.diffDel, dark ? 0.13 : 0.15));
+      root.style.setProperty('--hl-diff-add-strong', SL.rgba(palette.diffAdd, dark ? 0.46 : 0.44));
+      root.style.setProperty('--hl-diff-del-strong', SL.rgba(palette.diffDel, dark ? 0.46 : 0.44));
+      if (syncInputs !== false) {
+        refs.colorInputs.forEach(function (input) {
+          var key = input.dataset.colorKey;
+          if (palette[key]) input.value = palette[key];
+        });
+      }
+    }
+
+    function syncThemeButtons() {
+      SL.$$('#themeSwitch .seg-btn').forEach(function (button) {
+        button.setAttribute('aria-pressed', String(button.dataset.themeChoice === state.theme));
+      });
+    }
+
+    function setTheme(theme, announce) {
+      if (theme !== 'light' && theme !== 'dark') return;
+      state.theme = theme;
+      document.documentElement.dataset.theme = theme;
+      syncThemeButtons();
+      applyPalette(true);
+      savePrefs();
+      if (announce) SL.toast('已切换到' + (theme === 'light' ? '白天' : '黑夜') + '模式', 'info', { duration: 1700 });
+    }
+
+    refs.themeSwitch.addEventListener('click', function (event) {
+      var button = event.target.closest ? event.target.closest('[data-theme-choice]') : null;
+      if (!button) return;
+      var next = button.dataset.themeChoice;
+      if (next !== state.theme) setTheme(next, true);
+    });
+    refs.colorInputs.forEach(function (input) {
+      input.addEventListener('input', function () {
+        var key = input.dataset.colorKey;
+        var value = String(input.value || '').toLowerCase();
+        if (!key || !HEX_RE.test(value)) return;
+        state.colors = Object.assign({}, state.colors || {});
+        state.colors[key] = value;
+        applyPalette(false);
+        savePrefs();
+      });
+    });
+    refs.resetColors.addEventListener('click', function () {
+      state.colors = null;
+      applyPalette(true);
+      savePrefs();
+      SL.toast('已恢复当前' + (state.theme === 'light' ? '白天' : '黑夜') + '主题的默认配色', 'success', { duration: 1900 });
+    });
+    syncThemeButtons();
+    applyPalette(true);
+
+    /* ----------------------------------------------------------------------
+     * 通用 DOM 与文本框基础
+     * -------------------------------------------------------------------- */
+
+    var flashTimers = {};
+    var lastTextField = 'original';
+    var composingField = null;
+    var statFrames = {};
+
+    function captureState() {
+      return { helper: fields.helper.value, original: fields.original.value, processed: fields.processed.value };
+    }
+
+    function placeCaret(textarea, position) {
+      var len = textarea.value.length;
+      var pos = Math.max(0, Math.min(typeof position === 'number' ? position : len, len));
+      try { textarea.setSelectionRange(pos, pos); } catch (error) { /* 忽略隐藏元素的选区错误 */ }
+    }
+
+    function updateStats(field) {
+      var textarea = fields[field];
+      var info = document.querySelector('.text-info[data-info="' + field + '"]');
+      if (!textarea || !info) return;
+      var value = textarea.value;
+      var start = typeof textarea.selectionStart === 'number' ? textarea.selectionStart : 0;
+      var end = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : 0;
+      var caret = SL.getCaretInfo(value, end);
+      var charsEl = info.querySelector('[data-stat="chars"]');
+      var linesEl = info.querySelector('[data-stat="lines"]');
+      var selectedEl = info.querySelector('[data-stat="selected"]');
+      var lineEl = info.querySelector('[data-stat="line"]');
+      var colEl = info.querySelector('[data-stat="col"]');
+      if (charsEl) charsEl.textContent = SL.num(SL.countChars(value));
+      if (linesEl) linesEl.textContent = SL.num(SL.countLines(value));
+      if (selectedEl) selectedEl.textContent = SL.num(SL.countChars(value.slice(start, end)));
+      if (lineEl) lineEl.textContent = SL.num(caret.line);
+      if (colEl) colEl.textContent = SL.num(caret.column);
+    }
+
+    function scheduleStats(field) {
+      if (statFrames[field]) return;
+      statFrames[field] = requestAnimationFrame(function () {
+        statFrames[field] = null;
+        updateStats(field);
+      });
+    }
+
+    function flashPanel(field) {
+      var panel = panels[field];
+      if (!panel) return;
+      panel.classList.remove('is-fresh');
+      void panel.offsetWidth;
+      panel.classList.add('is-fresh');
+      clearTimeout(flashTimers[field]);
+      flashTimers[field] = setTimeout(function () { panel.classList.remove('is-fresh'); }, 850);
+    }
+
+    function writeField(field, text, options) {
+      var textarea = fields[field];
+      textarea.value = text;
+      var caret = options && typeof options.caret === 'number' ? options.caret : text.length;
+      placeCaret(textarea, caret);
+      updateStats(field);
+      scheduleStats(field);
+    }
+
+    function applyProcessed(text) {
+      writeField('processed', String(text == null ? '' : text));
+      flashPanel('processed');
+      history.commit(captureState());
+    }
+
+    /* ----------------------------------------------------------------------
+     * 历史记录与撤销 / 重做
+     * -------------------------------------------------------------------- */
+
+    var history = new SL.History(120);
+
+    function updateUndoRedoButtons() {
+      refs.undoBtn.disabled = !history.canUndo();
+      refs.redoBtn.disabled = !history.canRedo();
+    }
+
+    history.onChange(updateUndoRedoButtons);
+
+    var search = null;
+
+    function applySnapshot(snapshot, label) {
+      var changed = [];
+      FIELD_ORDER.forEach(function (field) {
+        var textarea = fields[field];
+        if (textarea.value !== snapshot[field]) {
+          textarea.value = snapshot[field];
+          placeCaret(textarea, textarea.value.length);
+          updateStats(field);
+          changed.push(field);
+        }
+      });
+      if (changed.indexOf('original') !== -1 && search) {
+        search.sourceChanged({ anchor: fields.original.selectionEnd, reveal: true });
+      }
+      changed.forEach(flashPanel);
+      var active = document.activeElement;
+      var editableActive = active && (active.tagName === 'TEXTAREA' || active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.isContentEditable);
+      if (!editableActive && fields[lastTextField]) {
+        try { fields[lastTextField].focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+      }
+      if (label) SL.toast(label, 'info', { duration: 1300 });
+    }
+
+    function doUndo() {
+      if (composingField) return;
+      if (!history.canUndo()) {
+        SL.toast('没有可撤销的操作', 'info', { duration: 1400 });
+        return;
+      }
+      var snapshot = history.undo();
+      if (snapshot) applySnapshot(snapshot, '已撤销');
+    }
+
+    function doRedo() {
+      if (composingField) return;
+      if (!history.canRedo()) {
+        SL.toast('没有可重做的操作', 'info', { duration: 1400 });
+        return;
+      }
+      var snapshot = history.redo();
+      if (snapshot) applySnapshot(snapshot, '已重做');
+    }
+
+    refs.undoBtn.addEventListener('click', doUndo);
+    refs.redoBtn.addEventListener('click', doRedo);
+
+    FIELD_ORDER.forEach(function (field) {
+      var textarea = fields[field];
+      textarea.addEventListener('focus', function () {
+        lastTextField = field;
+        scheduleStats(field);
+      });
+      textarea.addEventListener('input', function (event) {
+        if (composingField === field || event.isComposing) return;
+        scheduleStats(field);
+        history.commit(captureState());
+      });
+      textarea.addEventListener('compositionstart', function () {
+        composingField = field;
+      });
+      textarea.addEventListener('compositionend', function () {
+        composingField = null;
+        updateStats(field);
+        history.commit(captureState());
+      });
+      ['keyup', 'mouseup', 'select', 'click'].forEach(function (eventName) {
+        textarea.addEventListener(eventName, function () { scheduleStats(field); });
+      });
+    });
+
+    document.addEventListener('selectionchange', function () {
+      var active = document.activeElement;
+      FIELD_ORDER.forEach(function (field) {
+        if (active === fields[field]) scheduleStats(field);
+      });
+    });
+
+    history.reset(captureState());
+    FIELD_ORDER.forEach(updateStats);
+
+    /* ----------------------------------------------------------------------
+     * 搜索 / 替换控制器
+     * -------------------------------------------------------------------- */
+
+    function handleApplyOriginalText(newText, info) {
+      fields.original.value = newText;
+      placeCaret(fields.original, info && typeof info.caret === 'number' ? info.caret : newText.length);
+      updateStats('original');
+      history.commit(captureState());
+    }
+
+    search = new SL.SearchController({
+      textarea: fields.original,
+      highlightLayer: refs.searchHighlights,
+      searchInput: refs.searchInput,
+      replaceInput: refs.replaceInput,
+      caseToggle: refs.caseToggle,
+      regexToggle: refs.regexToggle,
+      prevBtn: refs.prevMatch,
+      nextBtn: refs.nextMatch,
+      replaceOneBtn: refs.replaceOne,
+      replaceAllBtn: refs.replaceAll,
+      countEl: refs.countEl,
+      messageEl: refs.messageEl,
+      onApplyText: handleApplyOriginalText,
+      toast: SL.toast
+    });
+    search.refresh({ reveal: false });
+
+    /* ----------------------------------------------------------------------
+     * 分隔字符
+     * -------------------------------------------------------------------- */
+
+    function getDelimiters() {
+      return DELIMITERS.filter(function (item) { return state.selectedDelimiters.indexOf(item.id) !== -1; });
+    }
+
+    function updateDelimiterCount() {
+      var count = getDelimiters().length;
+      refs.delimiterSelectionCount.textContent = count ? '已选 ' + count + ' 项' : '未选择';
+    }
+
+    function renderDelimiters() {
+      refs.delimiterChips.innerHTML = '';
+      DELIMITERS.forEach(function (item) {
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'delim-chip';
+        chip.dataset.delimiter = item.id;
+        chip.setAttribute('role', 'checkbox');
+        chip.setAttribute('aria-checked', String(state.selectedDelimiters.indexOf(item.id) !== -1));
+        chip.title = '分隔字符：' + item.label + '（' + item.glyph + '）';
+        chip.innerHTML = '<span class="delim-check">' + SL.icon('check') + '</span>' +
+          '<span class="delim-glyph">' + SL.escapeHtml(item.glyph) + '</span>' +
+          '<span class="delim-name">' + SL.escapeHtml(item.label) + '</span>';
+        refs.delimiterChips.appendChild(chip);
+      });
+      updateDelimiterCount();
+    }
+
+    refs.delimiterChips.addEventListener('click', function (event) {
+      var chip = event.target.closest ? event.target.closest('.delim-chip') : null;
+      if (!chip) return;
+      var id = chip.dataset.delimiter;
+      var index = state.selectedDelimiters.indexOf(id);
+      if (index >= 0) state.selectedDelimiters.splice(index, 1);
+      else state.selectedDelimiters.push(id);
+      chip.setAttribute('aria-checked', String(index < 0));
+      updateDelimiterCount();
+      savePrefs();
+    });
+
+    refs.splitBtn.addEventListener('click', function () {
+      var selected = getDelimiters();
+      if (!selected.length) {
+        SL.toast('请先在“分隔字符”中至少勾选一项，再拆分字符串', 'warning');
+        return;
+      }
+      var source = fields.original.value;
+      if (source === '') {
+        SL.toast('原始数据为空：请先在 2 号文本框输入要拆分的字符串', 'warning');
+        return;
+      }
+      var tokens = SL.tokenizeText(source, selected.map(function (item) { return item.char; }));
+      if (!tokens.length) {
+        applyProcessed('');
+        SL.toast('没有可拆分的片段：原始数据全部由分隔符组成', 'info');
+        return;
+      }
+      applyProcessed(tokens.join('\n'));
+      SL.toast('已按所选分隔符拆分为 ' + SL.num(tokens.length) + ' 项，每项一行写入 3 号文本框', 'success');
+    });
+
+    renderDelimiters();
+
+    function currentDelimiterChars() {
+      return getDelimiters().map(function (item) { return item.char; });
+    }
+
+    /* ----------------------------------------------------------------------
+     * 操作模板面板
+     * -------------------------------------------------------------------- */
+
+    function setCategoryOpenDom(id, open) {
+      var section = null;
+      SL.$$('.tpl-cat', refs.templateContainer).some(function (item) {
+        if (item.dataset.category === id) {
+          section = item;
+          return true;
+        }
+        return false;
+      });
+      if (!section) return;
+      section.dataset.open = String(open);
+      var head = section.querySelector('.tpl-cat-head');
+      if (head) head.setAttribute('aria-expanded', String(open));
+    }
+
+    function renderTemplates() {
+      refs.templateContainer.innerHTML = '';
+      categories.forEach(function (category) {
+        var isOpen = state.openCategories.indexOf(category.id) !== -1;
+        var section = document.createElement('section');
+        section.className = 'tpl-cat';
+        section.dataset.category = category.id;
+        section.dataset.open = String(isOpen);
+
+        var head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'tpl-cat-head';
+        head.setAttribute('aria-expanded', String(isOpen));
+        head.setAttribute('aria-controls', 'tpl-body-' + category.id);
+        head.innerHTML =
+          '<span class="tpl-cat-caret">' + SL.icon('chevron-right') + '</span>' +
+          '<span class="tpl-cat-icon">' + SL.icon(category.icon) + '</span>' +
+          '<span class="tpl-cat-copy"><span class="tpl-cat-name">' + SL.escapeHtml(category.title) + '</span>' +
+          '<span class="tpl-cat-desc">' + SL.escapeHtml(category.desc) + '</span></span>' +
+          '<span class="tpl-cat-meta"><span class="tpl-cat-count">' + category.items.length + ' 项</span></span>';
+
+        var body = document.createElement('div');
+        body.className = 'tpl-cat-body';
+        body.id = 'tpl-body-' + category.id;
+        var items = document.createElement('div');
+        items.className = 'template-items';
+        category.items.forEach(function (item) {
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'tpl-btn';
+          button.dataset.template = item.key;
+          button.title = item.label + (item.hint ? ' — ' + item.hint : '');
+          button.innerHTML = '<span class="tpl-btn-main">' + SL.escapeHtml(item.label) + '</span>' +
+            (item.hint ? '<span class="tpl-btn-hint">' + SL.escapeHtml(item.hint) + '</span>' : '');
+          items.appendChild(button);
+        });
+        body.appendChild(items);
+        section.appendChild(head);
+        section.appendChild(body);
+        refs.templateContainer.appendChild(section);
+      });
+      refs.templateCount.textContent = SL.templates.count() + ' 项';
+    }
+
+    function setCategoryOpen(id, open) {
+      var index = state.openCategories.indexOf(id);
+      if (open && index === -1) state.openCategories.push(id);
+      if (!open && index !== -1) state.openCategories.splice(index, 1);
+      setCategoryOpenDom(id, open);
+      savePrefs();
+    }
+
+    function setAllCategories(open) {
+      state.openCategories = open ? allCategoryIds.slice() : [];
+      allCategoryIds.forEach(function (id) { setCategoryOpenDom(id, open); });
+      savePrefs();
+    }
+
+    refs.templateContainer.addEventListener('click', function (event) {
+      var target = event.target;
+      if (!target || typeof target.closest !== 'function') return;
+      var head = target.closest('.tpl-cat-head');
+      if (head) {
+        var section = head.closest('.tpl-cat');
+        if (!section) return;
+        var id = section.dataset.category;
+        setCategoryOpen(id, state.openCategories.indexOf(id) === -1);
+        return;
+      }
+      var button = target.closest('.tpl-btn');
+      if (button) runTemplate(button.dataset.template, button);
+    });
+
+    refs.expandAll.addEventListener('click', function () { setAllCategories(true); });
+    refs.collapseAll.addEventListener('click', function () { setAllCategories(false); });
+
+    function syncTemplatesLayerState() {
+      var collapsed = !!state.templatesCollapsed;
+      refs.templatesLayer.classList.toggle('is-collapsed', collapsed);
+      refs.templatesLayer.dataset.collapsed = String(collapsed);
+      refs.templateToggle.setAttribute('aria-expanded', String(!collapsed));
+      refs.templateToggle.title = collapsed ? '展开整个操作模板层' : '收起整个操作模板层';
+      refs.templateToggleLabel.textContent = collapsed ? '展开模板层' : '收起模板层';
+      var use = refs.templateToggle.querySelector('use');
+      if (use) use.setAttribute('href', collapsed ? '#i-chevron-down' : '#i-chevron-up');
+    }
+
+    function setTemplatesCollapsed(collapsed) {
+      state.templatesCollapsed = !!collapsed;
+      syncTemplatesLayerState();
+      savePrefs();
+    }
+
+    refs.templateToggle.addEventListener('click', function () {
+      setTemplatesCollapsed(!state.templatesCollapsed);
+    });
+    syncTemplatesLayerState();
+    renderTemplates();
+
+    var templateBusy = false;
+
+    function buildContext() {
+      return {
+        text: fields.original.value,
+        original: fields.original.value,
+        helper: fields.helper.value,
+        processed: fields.processed.value,
+        delimiters: currentDelimiterChars(),
+        image: imageManager ? imageManager.getImage() : null,
+        images: imageManager
+      };
+    }
+
+    async function runTemplate(key, button) {
+      if (templateBusy) {
+        SL.toast('上一个模板还在处理中，请稍候再试', 'info');
+        return;
+      }
+      var template = SL.templates.get(key);
+      if (!template) {
+        SL.toast('未找到模板：' + key, 'error');
+        return;
+      }
+      templateBusy = true;
+      if (button) {
+        button.disabled = true;
+        button.classList.add('is-busy');
+        button.setAttribute('aria-busy', 'true');
+      }
+      try {
+        var result = await template.run(buildContext());
+        if (typeof result === 'string') result = { text: result };
+        result = result || {};
+        if (typeof result.text === 'string') applyProcessed(result.text);
+        if (result.message) SL.toast(result.message, result.type || 'success');
+        else if (typeof result.text === 'string') SL.toast('处理完成，结果已写入 3 号文本框', 'success');
+      } catch (error) {
+        SL.toast(error && error.message ? error.message : String(error), 'error');
+      } finally {
+        templateBusy = false;
+        if (button) {
+          button.disabled = false;
+          button.classList.remove('is-busy');
+          button.removeAttribute('aria-busy');
+        }
+      }
+    }
+
+    /* ----------------------------------------------------------------------
+     * 三个文本框的复制、粘贴、互换与折叠
+     * -------------------------------------------------------------------- */
+
+    async function handlePanelAction(button) {
+      var action = button.dataset.action;
+      var field = button.dataset.field;
+
+      if (action === 'copy') {
+        if (!field || !fields[field]) return;
+        var value = fields[field].value;
+        try {
+          var ok = await SL.copyText(value);
+          if (!ok) throw new Error('浏览器不允许写入剪贴板');
+          SL.toast('已复制 ' + FIELD_LABELS[field] + '（' + SL.num(SL.countChars(value)) + ' 个字符）', 'success', { duration: 1900 });
+        } catch (error) {
+          SL.toast('复制失败：' + (error.message || String(error)), 'error');
+        }
+        return;
+      }
+
+      if (action === 'paste') {
+        if (!field || !fields[field]) return;
+        try {
+          var clip = await SL.readClipboardText();
+          writeField(field, clip, { caret: clip.length });
+          history.commit(captureState());
+          flashPanel(field);
+          if (field === 'original') search.sourceChanged({ anchor: clip.length, reveal: true });
+          try { fields[field].focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+          SL.toast('已用剪贴板文本替换 ' + FIELD_LABELS[field] + (clip === '' ? '（剪贴板为空）' : '（' + SL.num(SL.countChars(clip)) + ' 个字符）'), 'success', { duration: 2200 });
+        } catch (error) {
+          SL.toast(error.message || '读取剪贴板失败，请直接在文本框中按 Ctrl + V 粘贴', 'warning');
+        }
+        return;
+      }
+
+      if (action === 'swap') {
+        var from = button.dataset.from;
+        var to = button.dataset.to;
+        if (!from || !to || from === to) return;
+        var fromValue = fields[from].value;
+        var toValue = fields[to].value;
+        writeField(from, toValue, { caret: toValue.length });
+        writeField(to, fromValue, { caret: fromValue.length });
+        history.commit(captureState());
+        if (from === 'original' || to === 'original') search.sourceChanged({ anchor: fields.original.selectionEnd, reveal: true });
+        flashPanel(from);
+        flashPanel(to);
+        SL.toast('已交换 ' + FIELD_LABELS[from] + ' 与 ' + FIELD_LABELS[to] + ' 的内容', 'success', { duration: 1900 });
+      }
+    }
+
+    SL.$$('.panel-actions [data-action]').forEach(function (button) {
+      button.addEventListener('click', function () { handlePanelAction(button); });
+    });
+
+    function setHelperExpanded(expanded) {
+      refs.textGrid.classList.toggle('helper-expanded', expanded);
+      refs.textGrid.classList.toggle('helper-collapsed', !expanded);
+      refs.helperExpandBtn.setAttribute('aria-expanded', String(expanded));
+      refs.helperCollapseBtn.setAttribute('aria-expanded', String(expanded));
+      if (!expanded && lastTextField === 'helper') lastTextField = 'original';
+      requestAnimationFrame(function () {
+        if (search) search.syncGeometry();
+        if (expanded) {
+          try { fields.helper.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+          scheduleStats('helper');
+          if (search) search.sourceChanged({ reveal: false });
+        } else {
+          try { refs.helperExpandBtn.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+        }
+      });
+    }
+
+    refs.helperExpandBtn.addEventListener('click', function () { setHelperExpanded(true); });
+    refs.helperCollapseBtn.addEventListener('click', function () { setHelperExpanded(false); });
+
+    /* ----------------------------------------------------------------------
+     * 差异对比弹窗
+     * -------------------------------------------------------------------- */
+
+    function diffStat(label, value, dotClass) {
+      return '<span class="diff-stat"><i class="dot ' + dotClass + '"></i>' + label + ' <b>' + SL.num(value) + '</b></span>';
+    }
+
+    function openDiffDialog() {
+      if (!refs.diffDialog) return;
+      var result = SL.buildDiffTable(fields.helper.value, fields.original.value);
+      refs.diffBody.innerHTML = '';
+      refs.diffBody.appendChild(result.element);
+      refs.diffBody.scrollTop = 0;
+      var stats = result.stats;
+      refs.diffSummary.innerHTML =
+        diffStat('仅辅助', stats.removed, 'diff-del') +
+        diffStat('仅原始', stats.added, 'diff-add') +
+        diffStat('修改行', stats.modified, 'diff-mod') +
+        diffStat('相同行', stats.equal, 'diff-same');
+      if (typeof refs.diffDialog.showModal === 'function') {
+        if (!refs.diffDialog.open) refs.diffDialog.showModal();
+      } else {
+        refs.diffDialog.setAttribute('open', 'open');
+      }
+    }
+
+    function closeDiffDialog() {
+      if (!refs.diffDialog) return;
+      if (typeof refs.diffDialog.close === 'function' && refs.diffDialog.open) refs.diffDialog.close();
+      else refs.diffDialog.removeAttribute('open');
+    }
+
+    refs.diffBtn.addEventListener('click', openDiffDialog);
+    refs.diffCloseBtn.addEventListener('click', closeDiffDialog);
+    refs.diffCloseBtn2.addEventListener('click', closeDiffDialog);
+    refs.diffDialog.addEventListener('click', function (event) {
+      if (event.target === refs.diffDialog) closeDiffDialog();
+    });
+
+    /* ----------------------------------------------------------------------
+     * 图片区
+     * -------------------------------------------------------------------- */
+
+    var imageManager = new SL.ImageManager({
+      dropZone: byId('imageDropZone'),
+      empty: byId('imageEmpty'),
+      preview: byId('imagePreview'),
+      previewWrap: byId('imagePreviewWrap'),
+      fileInput: byId('imageFileInput'),
+      chooseBtn: byId('chooseImageBtn'),
+      downloadBtn: byId('downloadImageBtn'),
+      replaceBtn: byId('replaceImageBtn'),
+      clearBtn: byId('clearImageBtn'),
+      decodeBtn: refs.decodeImageBtn,
+      toBase64Btn: refs.imageToBase64Btn,
+      fromBase64Btn: refs.base64ToImageBtn,
+      nameEl: byId('imageName'),
+      dimsEl: byId('imageDimensions'),
+      typeEl: byId('imageType'),
+      sizeEl: byId('imageSize'),
+      liveEl: byId('imageLive')
+    }, { toast: SL.toast });
+
+    var imageActionBusy = false;
+
+    async function handleDecodeImageClick() {
+      if (imageActionBusy) return;
+      var image = imageManager.getImage();
+      if (!image) {
+        SL.toast('图片区还没有图片：请先选择、拖入或按 Ctrl + V 粘贴一张图片', 'warning');
+        return;
+      }
+      imageActionBusy = true;
+      var previousHtml = refs.decodeImageBtn.innerHTML;
+      refs.decodeImageBtn.disabled = true;
+      refs.base64ToImageBtn.disabled = true;
+      refs.decodeImageBtn.innerHTML = SL.icon('qr') + '识别中…';
+      try {
+        var result = await SL.Images.decodeBarcode(image.dataUrl);
+        applyProcessed(result.text);
+        SL.toast('识别成功：' + result.formatLabel + '（' + result.engine + '），结果已写入 3 号“处理后数据”', 'success');
+      } catch (error) {
+        SL.toast(error && error.message ? error.message : String(error), 'error');
+      } finally {
+        imageActionBusy = false;
+        refs.decodeImageBtn.innerHTML = previousHtml;
+        imageManager.updateButtons();
+      }
+    }
+
+    function handleImageToBase64Click() {
+      if (imageActionBusy) return;
+      var image = imageManager.getImage();
+      if (!image) {
+        SL.toast('图片区还没有图片：请先选择、拖入或按 Ctrl + V 粘贴一张图片', 'warning');
+        return;
+      }
+      applyProcessed(image.dataUrl);
+      SL.toast('图片已转换为 Base64 Data URL，并写入 3 号“处理后数据”（' + SL.num(image.dataUrl.length) + ' 个字符）', 'success');
+    }
+
+    async function handleBase64ToImageClick() {
+      if (imageActionBusy) return;
+      var fromOriginal = fields.original.value.trim();
+      var fromProcessed = fields.processed.value.trim();
+      var source = fromOriginal || fromProcessed;
+      if (!source) {
+        SL.toast('没有 Base64 源：请先在 2 号文本框（或 3 号框）放入图片 Base64 数据', 'warning');
+        try { fields.original.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+        return;
+      }
+      imageActionBusy = true;
+      var previousHtml = refs.base64ToImageBtn.innerHTML;
+      refs.base64ToImageBtn.disabled = true;
+      refs.decodeImageBtn.disabled = true;
+      refs.base64ToImageBtn.innerHTML = SL.icon('image') + '解析中…';
+      try {
+        await imageManager.loadFromBase64Text(source);
+        SL.toast('Base64 已还原为图片并替换当前图片（来源：' + (fromOriginal ? '2 号原始数据' : '3 号处理后数据') + '，' + imageManager.describeDimensions(imageManager.getImage()) + '）', 'success');
+      } catch (error) {
+        SL.toast(error && error.message ? error.message : String(error), 'error');
+      } finally {
+        imageActionBusy = false;
+        refs.base64ToImageBtn.innerHTML = previousHtml;
+        imageManager.updateButtons();
+      }
+    }
+
+    refs.decodeImageBtn.addEventListener('click', handleDecodeImageClick);
+    refs.imageToBase64Btn.addEventListener('click', handleImageToBase64Click);
+    refs.base64ToImageBtn.addEventListener('click', handleBase64ToImageClick);
+    refs.textToQrBtn.addEventListener('click', function () {
+      runTemplate('image/text-to-qrcode', refs.textToQrBtn);
+    });
+    refs.textToBarcodeBtn.addEventListener('click', function () {
+      runTemplate('image/text-to-barcode', refs.textToBarcodeBtn);
+    });
+
+    /* ----------------------------------------------------------------------
+     * 全局快捷键
+     * -------------------------------------------------------------------- */
+
+    document.addEventListener('keydown', function (event) {
+      if (event.defaultPrevented || event.isComposing) return;
+      var mod = event.ctrlKey || event.metaKey;
+      var key = String(event.key || '').toLowerCase();
+      var target = event.target;
+
+      if (mod && !event.altKey && key === 'f') {
+        if (refs.diffDialog.open) return;
+        event.preventDefault();
+        refs.searchInput.focus();
+        refs.searchInput.select();
+        return;
+      }
+
+      if (!mod || event.altKey) return;
+      if (key !== 'z' && key !== 'y') return;
+
+      var isMain = target === fields.helper || target === fields.original || target === fields.processed;
+      var isEditable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
+      if (isEditable && !isMain) return;
+      if (refs.diffDialog.open || composingField) return;
+
+      if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault();
+        doRedo();
+      } else if (key === 'z') {
+        event.preventDefault();
+        doUndo();
+      }
+    });
+
+    /* 便于调试与自动化验收：只读式暴露核心实例 */
+    SL.app = {
+      search: search,
+      history: history,
+      imageManager: imageManager,
+      state: state
+    };
+    document.documentElement.dataset.ready = 'true';
+  }
+
+  function boot() {
+    try {
+      init();
+    } catch (error) {
+      if (global.console && console.error) console.error('[StringLab] 初始化失败', error);
+      if (SL && typeof SL.toast === 'function') {
+        SL.toast('页面初始化失败：' + (error && error.message ? error.message : String(error)), 'error', { duration: 8000 });
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(typeof window !== 'undefined' ? window : globalThis);

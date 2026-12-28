@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="StringLab 字符工坊：编码转换、搜索替换、多语言字典转换、代码风格与格式化、繁简日文转换、数据处理、二维码/条形码识别与图片 Base64 互转。">
+  <meta name="color-scheme" content="dark light">
+  <title>StringLab · 字符工坊</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232dd4bf'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='800' text-anchor='middle' fill='%2304201e'%3ES%3C/text%3E%3C/svg%3E">
+  <script>
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem('stringlab:prefs') || '{}');
+        var theme = saved.theme;
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- 图标精灵 -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.7 8.7 0 1 0 20.5 14.2Z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.1a1.9 1.9 0 0 0 1.4-3.2 1.9 1.9 0 0 1 1.4-3.2H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><circle cx="7.6" cy="11.2" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.2" cy="7.4" r="1"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-replace" viewBox="0 0 24 24"><path d="M4 8h14"/><path d="m15 5 3 3-3 3"/><path d="M20 16H6"/><path d="m9 13-3 3 3 3"/></symbol>
+    <symbol id="i-replace-one" viewBox="0 0 24 24"><path d="M4 7h13"/><path d="m14 4 3 3-3 3"/><path d="M20 17H7"/><path d="m10 14-3 3 3 3"/><path d="M12 10v4"/></symbol>
+    <symbol id="i-replace-all" viewBox="0 0 24 24"><path d="M3 6h14"/><path d="m14 3 3 3-3 3"/><path d="M21 18H7"/><path d="m10 15-3 3 3 3"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-chevrons-left" viewBox="0 0 24 24"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></symbol>
+    <symbol id="i-chevrons-right" viewBox="0 0 24 24"><path d="m13 17 5-5-5-5"/><path d="m6 17 5-5-5-5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 7 5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12h2"/></symbol>
+    <symbol id="i-diff" viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="16" rx="1.6"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.6"/><path d="M6 9h1.5M6 13h1.5M16.5 9H18M15 16h3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1.2"/><path d="M8 12h8M8 16h5"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14"/><path d="m15 5 3 3-3 3"/><path d="M20 16H6"/><path d="m9 13-3 3 3 3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3.5 3.5 2.5-2.5 5 5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M6 6h1M17 6h1M6 17h1M14 14h3v3h-3zM20 14v3M17 20h4M14 20h.01M20 20h.01"/></symbol>
+    <symbol id="i-barcode" viewBox="0 0 24 24"><path d="M4 5v14M7 5v14M10 5v9M13 5v14M16 5v7M19 5v14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M4 5h4l4 7 4 7h4"/><path d="M4 19h4l2-3.5"/><path d="m17 16 3 3-3 3"/><path d="M20 5h-4l-1.5 2.6"/><path d="m17 4-3 3 3 3"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
+    <symbol id="i-languages" viewBox="0 0 24 24"><path d="M4 5h9M8.5 3v2M6 5c.6 4 3 7 6 9M11.5 5c-.7 4-3.2 7.2-7 9"/><path d="m13 20 4-10 4 10M14.4 17h5.2"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></symbol>
+    <symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11M14 3l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3ZM19 13l.6 1.8 1.8.6-1.8.6L19 18l-.6-1.8-1.8-.6 1.8-.6L19 13Z"/></symbol>
+    <symbol id="i-align" viewBox="0 0 24 24"><path d="M4 6h16M4 10h11M4 14h16M4 18h8"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  </svg>
+
+  <div class="page-shell">
+    <!-- 第 1 层：网页样式 -->
+    <header class="topbar panel" id="styleLayer" aria-label="网页样式与配色">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span>S</span><i>/</i></div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1>StringLab</h1>
+            <span class="brand-cn">字符工坊</span>
+            <span class="layer-kicker">01 · 网页样式</span>
+          </div>
+          <p class="brand-tagline">编码、清洗、转换、对比与图片提取，一条龙字符工作台。</p>
+        </div>
+      </div>
+
+      <div class="style-controls">
+        <div class="style-group">
+          <span class="control-label"><svg class="icon"><use href="#i-sun"></use></svg>界面模式</span>
+          <div class="segmented" id="themeSwitch" role="group" aria-label="白天或黑夜模式">
+            <button type="button" class="seg-btn" data-theme-choice="light" aria-pressed="false"><svg class="icon"><use href="#i-sun"></use></svg>白天</button>
+            <button type="button" class="seg-btn" data-theme-choice="dark" aria-pressed="true"><svg class="icon"><use href="#i-moon"></use></svg>黑夜</button>
+          </div>
+        </div>
+        <div class="style-group color-group">
+          <span class="control-label"><svg class="icon"><use href="#i-palette"></use></svg>高亮配色</span>
+          <div class="color-strip" id="colorStrip">
+            <label class="color-chip" title="按钮、图标与强调文字的主色调"><input type="color" data-color-key="accent" aria-label="主色调"><span>主色</span></label>
+            <label class="color-chip" title="全部匹配项的高亮底色"><input type="color" data-color-key="match" aria-label="全部匹配高亮色"><span>匹配</span></label>
+            <label class="color-chip" title="当前匹配项的高亮底色"><input type="color" data-color-key="current" aria-label="当前匹配高亮色"><span>当前</span></label>
+            <label class="color-chip" title="差异对比中仅在原始数据 / 右侧出现的内容"><input type="color" data-color-key="diffAdd" aria-label="差异新增高亮色"><span>差异·原始</span></label>
+            <label class="color-chip" title="差异对比中仅在辅助文本 / 左侧出现的内容"><input type="color" data-color-key="diffDel" aria-label="差异删除高亮色"><span>差异·辅助</span></label>
+          </div>
+          <button type="button" class="btn ghost btn-sm" id="resetColors" title="恢复全部配色为默认值"><svg class="icon"><use href="#i-reset"></use></svg>重置配色</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="layers">
+      <!-- 第 2 层：搜索与替换 -->
+      <section class="panel layer find-layer" id="findLayer" aria-labelledby="findTitle">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="layer-no">02</span>
+            <h2 id="findTitle">搜索与替换</h2>
+          </div>
+          <p class="layer-hint"><span class="pulse-dot" aria-hidden="true"></span>仅作用于 <b>2 号 · 原始数据</b>，正则模式支持捕获组替换</p>
+        </div>
+
+        <div class="find-box">
+          <div class="find-row">
+            <div class="input-wrap find-input-wrap">
+              <span class="field-icon"><svg class="icon"><use href="#i-search"></use></svg></span>
+              <input id="searchInput" class="find-input" type="text" placeholder="搜索原始数据…" autocomplete="off" spellcheck="false" aria-label="搜索内容">
+            </div>
+            <div class="toggle-group" role="group" aria-label="搜索选项">
+              <button id="caseToggle" type="button" class="toggle-btn" aria-pressed="false" title="区分大小写"><span class="toggle-glyph">Aa</span><span class="sr-only">区分大小写</span></button>
+              <button id="regexToggle" type="button" class="toggle-btn" aria-pressed="false" title="正则表达式匹配"><span class="toggle-glyph">.*</span><span class="sr-only">正则表达式匹配</span></button>
+            </div>
+            <div class="find-nav">
+              <span id="matchCount" class="match-count" aria-live="polite">第 0 / 0 项</span>
+              <button id="prevMatch" class="icon-btn" type="button" title="上一项（Shift + Enter）" aria-label="上一项" disabled><svg class="icon"><use href="#i-chevron-up"></use></svg></button>
+              <button id="nextMatch" class="icon-btn" type="button" title="下一项（Enter）" aria-label="下一项" disabled><svg class="icon"><use href="#i-chevron-down"></use></svg></button>
+            </div>
+          </div>
+
+          <div class="find-row replace-row">
+            <div class="input-wrap find-input-wrap replace-input-wrap">
+              <span class="field-icon"><svg class="icon"><use href="#i-replace"></use></svg></span>
+              <input id="replaceInput" class="find-input" type="text" placeholder="替换为…（正则模式支持 $1、$&amp; 等）" autocomplete="off" spellcheck="false" aria-label="替换内容">
+            </div>
+            <div class="replace-actions">
+              <button id="replaceOne" class="btn secondary" type="button" disabled><svg class="icon"><use href="#i-replace-one"></use></svg>替换当前</button>
+              <button id="replaceAll" class="btn secondary" type="button" disabled><svg class="icon"><use href="#i-replace-all"></use></svg>全部替换</button>
+            </div>
+            <div class="history-actions">
+              <button id="undoBtn" class="btn ghost" type="button" title="撤销（Ctrl + Z）" disabled><svg class="icon"><use href="#i-undo"></use></svg>撤销</button>
+              <button id="redoBtn" class="btn ghost" type="button" title="重做（Ctrl + Y 或 Ctrl + Shift + Z）" disabled><svg class="icon"><use href="#i-redo"></use></svg>重做</button>
+              <span class="action-divider" aria-hidden="true"></span>
+              <button id="diffBtn" class="btn accent-outline" type="button" title="对比 1 号辅助文本与 2 号原始数据"><svg class="icon"><use href="#i-diff"></use></svg>高亮对比差异</button>
+            </div>
+          </div>
+          <p id="findMessage" class="find-message" aria-live="polite">输入关键词开始搜索；按 Enter 跳到下一项，Shift + Enter 跳到上一项。</p>
+        </div>
+      </section>
+
+      <!-- 第 3 层：操作模板 -->
+      <section class="panel layer templates-layer" id="templatesLayer" aria-labelledby="templatesTitle">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="layer-no">03</span>
+            <h2 id="templatesTitle">操作模板</h2>
+            <span class="count-badge" id="templateCount">0 项</span>
+          </div>
+          <div class="layer-tools">
+            <span class="layer-hint">点击模板：处理 2 号框 → 写入 3 号框</span>
+            <span class="tool-links">
+              <button type="button" class="text-btn" id="expandAllTemplates" title="展开所有模板分类">展开全部分类</button>
+              <span aria-hidden="true">·</span>
+              <button type="button" class="text-btn" id="collapseAllTemplates" title="收起所有模板分类，只看类别标题">收起全部分类</button>
+            </span>
+            <span class="action-divider" aria-hidden="true"></span>
+            <button type="button" class="btn ghost btn-sm templates-layer-toggle" id="toggleTemplatesLayer" aria-expanded="true" aria-controls="templateCategories" title="收起整个操作模板层">
+              <svg class="icon"><use href="#i-chevron-up"></use></svg>
+              <span id="toggleTemplatesLayerLabel">收起模板层</span>
+            </button>
+          </div>
+        </div>
+        <div id="templateCategories" class="template-cats"></div>
+      </section>
+
+      <!-- 第 4 层：分隔字符 -->
+      <section class="panel layer delimiter-layer" id="delimiterLayer" aria-labelledby="delimiterTitle">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="layer-no">04</span>
+            <h2 id="delimiterTitle">分隔字符</h2>
+            <span class="count-badge subtle" id="delimiterSelectionCount"></span>
+          </div>
+          <p class="layer-hint">多选分隔符后点击右侧按钮；求和、去重、排序、集合运算同样按此切分</p>
+        </div>
+        <div class="delimiter-row">
+          <div class="delimiter-chips" id="delimiterChips" role="group" aria-label="选择分隔字符"></div>
+          <button id="splitBtn" class="btn primary split-btn" type="button" title="按所选字符拆分 2 号文本框，每项一行写入 3 号文本框"><svg class="icon"><use href="#i-split"></use></svg>拆分字符串</button>
+        </div>
+        <p class="fine-print">切分时自动去除每项首尾空白并忽略空项；分隔符选择会记在当前浏览器中。</p>
+      </section>
+
+      <!-- 第 5 层：三个文本框 -->
+      <section class="panel layer workspace-layer" id="workspaceLayer" aria-labelledby="workspaceTitle">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="layer-no">05</span>
+            <h2 id="workspaceTitle">文本工作区</h2>
+          </div>
+          <p class="layer-hint">三个文本框水平排列 · 1 号框默认横向折叠 · 每个框右上角均可复制、粘贴与互换</p>
+        </div>
+        <div class="text-grid-wrap">
+          <div class="text-grid helper-collapsed" id="textGrid">
+            <aside class="helper-rail">
+              <button id="helperExpandBtn" class="helper-rail-btn" type="button" title="展开 1 号辅助文本框" aria-expanded="false" aria-controls="helperPanel">
+                <svg class="icon"><use href="#i-chevrons-right"></use></svg>
+                <span>辅助文本</span>
+                <em>1 号 · 点击展开</em>
+              </button>
+            </aside>
+
+            <section class="text-panel helper-panel" id="helperPanel" data-field="helper" aria-label="1 号辅助文本框">
+              <header class="text-panel-head">
+                <div class="panel-id">
+                  <span class="panel-index">1</span>
+                  <div class="panel-heading">
+                    <div class="panel-title-row">
+                      <h3>辅助文本</h3>
+                      <button type="button" class="collapse-helper-btn" id="helperCollapseBtn" title="横向折叠 1 号文本框" aria-expanded="true" aria-controls="helperPanel"><svg class="icon"><use href="#i-chevrons-left"></use></svg>折叠</button>
+                    </div>
+                    <p>集合运算 / 差异对比</p>
+                  </div>
+                </div>
+                <div class="panel-actions" aria-label="1 号文本框操作">
+                  <button type="button" class="mini-btn" data-action="copy" data-field="helper" title="复制 1 号文本框全部内容"><svg class="icon"><use href="#i-copy"></use></svg><span>复制</span></button>
+                  <button type="button" class="mini-btn" data-action="paste" data-field="helper" title="用剪贴板文本替换 1 号文本框内容"><svg class="icon"><use href="#i-paste"></use></svg><span>粘贴</span></button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="helper" data-to="helper" disabled title="当前就是 1 号文本框">⇄1号</button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="helper" data-to="original" title="与 2 号原始文本框互换">⇄2号</button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="helper" data-to="processed" title="与 3 号处理后文本框互换">⇄3号</button>
+                </div>
+              </header>
+              <div class="editor-shell">
+                <textarea id="helperText" class="text-area" data-field="helper" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="用于交集、并集、差集、差异对比的辅助数据…"></textarea>
+              </div>
+              <footer class="text-info" data-info="helper" aria-label="1 号文本框信息">
+                <span title="字符长度（按 Unicode 字符计）">字符长度 <b data-stat="chars">0</b></span>
+                <span title="行数">行数 <b data-stat="lines">0</b></span>
+                <span title="当前选中字符长度">选中长度 <b data-stat="selected">0</b></span>
+                <span class="stat-cursor" title="光标所在行与列">光标 <b data-stat="line">1</b> 行 <b data-stat="col">1</b> 列</span>
+              </footer>
+            </section>
+
+            <section class="text-panel original-panel" data-field="original" aria-label="2 号原始数据文本框">
+              <header class="text-panel-head">
+                <div class="panel-id">
+                  <span class="panel-index">2</span>
+                  <div class="panel-heading">
+                    <div class="panel-title-row"><h3>原始数据</h3></div>
+                    <p>模板输入 / 搜索范围</p>
+                  </div>
+                </div>
+                <div class="panel-actions" aria-label="2 号文本框操作">
+                  <button type="button" class="mini-btn" data-action="copy" data-field="original" title="复制 2 号文本框全部内容"><svg class="icon"><use href="#i-copy"></use></svg><span>复制</span></button>
+                  <button type="button" class="mini-btn" data-action="paste" data-field="original" title="用剪贴板文本替换 2 号文本框内容"><svg class="icon"><use href="#i-paste"></use></svg><span>粘贴</span></button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="original" data-to="helper" title="与 1 号辅助文本框互换">⇄1号</button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="original" data-to="original" disabled title="当前就是 2 号文本框">⇄2号</button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="original" data-to="processed" title="与 3 号处理后文本框互换">⇄3号</button>
+                </div>
+              </header>
+              <div class="editor-shell has-overlay" id="originalEditor">
+                <div class="highlight-layer" id="searchHighlights" aria-hidden="true"></div>
+                <textarea id="originalText" class="text-area" data-field="original" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="soft" placeholder="在此粘贴或输入原始文本…&#10;模板读取这里，搜索也只作用于这里。"></textarea>
+              </div>
+              <footer class="text-info" data-info="original" aria-label="2 号文本框信息">
+                <span title="字符长度（按 Unicode 字符计）">字符长度 <b data-stat="chars">0</b></span>
+                <span title="行数">行数 <b data-stat="lines">0</b></span>
+                <span title="当前选中字符长度">选中长度 <b data-stat="selected">0</b></span>
+                <span class="stat-cursor" title="光标所在行与列">光标 <b data-stat="line">1</b> 行 <b data-stat="col">1</b> 列</span>
+              </footer>
+            </section>
+
+            <section class="text-panel processed-panel" data-field="processed" aria-label="3 号处理后数据文本框">
+              <header class="text-panel-head">
+                <div class="panel-id">
+                  <span class="panel-index">3</span>
+                  <div class="panel-heading">
+                    <div class="panel-title-row"><h3>处理后数据</h3></div>
+                    <p>模板输出 / 可继续编辑</p>
+                  </div>
+                </div>
+                <div class="panel-actions" aria-label="3 号文本框操作">
+                  <button type="button" class="mini-btn" data-action="copy" data-field="processed" title="复制 3 号文本框全部内容"><svg class="icon"><use href="#i-copy"></use></svg><span>复制</span></button>
+                  <button type="button" class="mini-btn" data-action="paste" data-field="processed" title="用剪贴板文本替换 3 号文本框内容"><svg class="icon"><use href="#i-paste"></use></svg><span>粘贴</span></button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="processed" data-to="helper" title="与 1 号辅助文本框互换">⇄1号</button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="processed" data-to="original" title="与 2 号原始文本框互换">⇄2号</button>
+                  <button type="button" class="mini-btn swap-btn" data-action="swap" data-from="processed" data-to="processed" disabled title="当前就是 3 号文本框">⇄3号</button>
+                </div>
+              </header>
+              <div class="editor-shell">
+                <textarea id="processedText" class="text-area" data-field="processed" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="soft" placeholder="处理后的结果会显示在这里…"></textarea>
+              </div>
+              <footer class="text-info" data-info="processed" aria-label="3 号文本框信息">
+                <span title="字符长度（按 Unicode 字符计）">字符长度 <b data-stat="chars">0</b></span>
+                <span title="行数">行数 <b data-stat="lines">0</b></span>
+                <span title="当前选中字符长度">选中长度 <b data-stat="selected">0</b></span>
+                <span class="stat-cursor" title="光标所在行与列">光标 <b data-stat="line">1</b> 行 <b data-stat="col">1</b> 列</span>
+              </footer>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第 6 层：图片区 -->
+      <section class="panel layer image-layer" id="imageLayer" aria-labelledby="imageTitle">
+        <div class="layer-head">
+          <div class="layer-title">
+            <span class="layer-no">06</span>
+            <h2 id="imageTitle">图片区</h2>
+            <span class="count-badge subtle">同一时间仅保留 1 张图片</span>
+          </div>
+          <p class="layer-hint">拖入图片、按 Ctrl + V 粘贴或选择文件；也可由 2 号框生成二维码 / 条形码并显示在这里</p>
+        </div>
+
+        <div class="image-workspace">
+          <div class="image-stage" id="imageDropZone">
+            <div class="image-empty" id="imageEmpty">
+              <div class="drop-art" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></div>
+              <p class="drop-title">把图片拖到这里</p>
+              <p class="drop-sub">或按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴剪贴板图片</p>
+              <button id="chooseImageBtn" class="btn primary" type="button"><svg class="icon"><use href="#i-upload"></use></svg>选择图片</button>
+              <p class="drop-note">支持 PNG / JPG / WebP / GIF / BMP / SVG 等任意图片，单张不超过 8 MB</p>
+            </div>
+            <div class="image-preview-wrap" id="imagePreviewWrap" hidden>
+              <img id="imagePreview" alt="图片区预览" draggable="false">
+            </div>
+            <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+              <div><svg class="icon"><use href="#i-upload"></use></svg><strong>松开即可载入</strong><span>新图片会替换当前图片</span></div>
+            </div>
+          </div>
+
+          <aside class="image-side" aria-label="图片信息与操作">
+            <div class="image-meta-card">
+              <div class="meta-name-row"><span>当前图片</span><strong id="imageName">尚未载入</strong></div>
+              <div class="meta-grid">
+                <div><span>尺寸</span><b id="imageDimensions">—</b></div>
+                <div><span>类型</span><b id="imageType">—</b></div>
+                <div><span>大小</span><b id="imageSize">—</b></div>
+              </div>
+            </div>
+            <div class="image-actions">
+              <button id="decodeImageBtn" class="btn secondary" type="button" disabled><svg class="icon"><use href="#i-qr"></use></svg>识别二维码 / 条形码</button>
+              <button id="imageToBase64Btn" class="btn secondary" type="button" disabled><svg class="icon"><use href="#i-code"></use></svg>图片 → Base64</button>
+              <button id="base64ToImageBtn" class="btn secondary" type="button"><svg class="icon"><use href="#i-image"></use></svg>Base64 → 图片</button>
+            </div>
+            <div class="image-generate-actions" role="group" aria-label="从 2 号框文本生成图片">
+              <button id="textToQrBtn" class="btn secondary" type="button" title="读取 2 号原始数据并生成二维码，替换当前图片"><svg class="icon"><use href="#i-qr"></use></svg>字符串 → 二维码</button>
+              <button id="textToBarcodeBtn" class="btn secondary" type="button" title="读取 2 号原始数据并生成 Code 128 条形码，替换当前图片"><svg class="icon"><use href="#i-barcode"></use></svg>字符串 → 条形码</button>
+            </div>
+            <div class="image-tips">
+              <p><b>生成二维码 / 条形码</b>读取 2 号框文本，生成的图片替换当前图片。</p>
+              <p><b>识别结果</b>写入 3 号“处理后数据”文本框，当前图片保持不变。</p>
+              <p><b>Base64 → 图片</b>读取 2 号框（为空时读取 3 号框），可带 <code>data:image/…;base64,</code> 前缀。</p>
+            </div>
+            <div class="image-side-actions">
+              <button id="downloadImageBtn" class="btn ghost" type="button" disabled><svg class="icon"><use href="#i-download"></use></svg>下载图片</button>
+              <button id="replaceImageBtn" class="btn ghost" type="button" disabled><svg class="icon"><use href="#i-upload"></use></svg>更换图片</button>
+              <button id="clearImageBtn" class="btn ghost danger" type="button" disabled><svg class="icon"><use href="#i-trash"></use></svg>清空图片</button>
+            </div>
+          </aside>
+        </div>
+        <input id="imageFileInput" type="file" accept="image/*" hidden>
+        <p class="image-live sr-only" id="imageLive" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      <span>StringLab · 本地运行，所有文本与图片只停留在当前浏览器</span>
+      <span class="footer-sep" aria-hidden="true">/</span>
+      <span>无需上传服务器</span>
+    </footer>
+  </div>
+
+  <!-- 差异对比对话框 -->
+  <dialog id="diffDialog" class="diff-dialog" aria-labelledby="diffTitle">
+    <div class="diff-head">
+      <div>
+        <div class="diff-title-row">
+          <h2 id="diffTitle">差异对比</h2>
+          <span class="diff-pair">1 号辅助文本 ↔ 2 号原始数据</span>
+        </div>
+        <p class="diff-summary" id="diffSummary"></p>
+      </div>
+      <button type="button" class="icon-btn" id="diffCloseBtn" aria-label="关闭差异对比"><svg class="icon"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="diff-legend" aria-hidden="true">
+      <span><i class="legend-dot diff-del"></i>仅辅助文本</span>
+      <span><i class="legend-dot diff-add"></i>仅原始数据</span>
+      <span><i class="legend-dot diff-mod"></i>修改行</span>
+      <span><i class="legend-block"></i>深色块 = 行内具体差异字符</span>
+    </div>
+    <div class="diff-body" id="diffBody" tabindex="0"></div>
+    <div class="diff-foot">
+      <span>差异行整行着色；当差异行还包含相同片段时，具体差异字符再叠加一层深色高亮。</span>
+      <button type="button" class="btn secondary" id="diffCloseBtn2">关闭</button>
+    </div>
+  </dialog>
+
+  <div id="toastRegion" class="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
+  <noscript><div class="noscript">StringLab 需要启用 JavaScript 才能处理文本、模板与图片。</div></noscript>
+
+  <!-- 本地依赖：词典、条码识别与生成（无需联网） -->
+  <script src="vendor/opencc.js"></script>
+  <script src="vendor/jsQR.js"></script>
+  <script src="vendor/zxing.min.js"></script>
+  <script src="vendor/JsBarcode.all.min.js"></script>
+
+  <!-- 公共工具与差异算法 -->
+  <script src="js/common.js"></script>
+  <script src="js/diff.js"></script>
+  <!-- 搜索 / 替换控制器 -->
+  <script src="js/search.js"></script>
+  <!-- 各模板类别（每个类别一个文件） -->
+  <script src="js/templates/encoding.js"></script>
+  <script src="js/templates/quick-replace.js"></script>
+  <script src="js/templates/lang-convert.js"></script>
+  <script src="js/templates/code-style.js"></script>
+  <script src="js/templates/formatters.js"></script>
+  <script src="js/templates/text.js"></script>
+  <script src="js/templates/data.js"></script>
+  <script src="js/templates/image.js"></script>
+  <!-- 图片管理、界面装配 -->
+  <script src="js/images.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
