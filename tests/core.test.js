@@ -217,6 +217,42 @@ async function runTemplate(key, original, extra) {
     });
   });
 
+  await test('ThinkPHP dump 引用标记 &：&array 按普通数组展开', async () => {
+    const references = [
+      'array(2) {',
+      '  ["head"] => array(1) {',
+      '    [0] => &array(4) {',
+      '      ["ID"] => int(122809)',
+      '      ["Name"] => string(6) "tester"',
+      '      ["tags"] => &array(2) {',
+      '        [0] => string(5) "alpha"',
+      '        [1] => &array(2) {',
+      '          [0] => NULL',
+      '          [1] => string(4) "note"',
+      '        }',
+      '      }',
+      '      ["status"] => array(1) {',
+      '        [122809] => array(3) {',
+      '          [0] => int(0)',
+      '          [1] => NULL',
+      '          [2] => int(1)',
+      '        }',
+      '      }',
+      '    }',
+      '  }',
+      '  ["OrganizationName"] => string(12) "Fixture_Org!"',
+      '}'
+    ].join('\n');
+    const parsed = plain(SL.LangConvert.parseThinkPhp(references));
+    assert.equal(parsed.head[0].ID, 122809);
+    assert.equal(parsed.head[0].Name, 'tester');
+    assert.deepEqual(parsed.head[0].tags, ['alpha', [null, 'note']]);
+    assert.deepEqual(parsed.head[0].status, { '122809': [0, null, 1] });
+    assert.equal(parsed.OrganizationName, 'Fixture_Org!');
+    const result = await runTemplate('lang/thinkphp-to-json', references);
+    assert.deepEqual(JSON.parse(result.text), parsed);
+  });
+
   await test('Symfony 风格 array:N [ ... ] 与无逗号分隔', () => {
     const dump = [
       'array:3 [',

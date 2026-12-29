@@ -235,6 +235,13 @@
     this.skipWs();
     if (this.pos >= this.len) this.fail('缺少值');
     var ch = this.s.charAt(this.pos);
+    if (ch === '&') {
+      // 原生 var_dump 会给引用值加 “&” 前缀（如 &array(18) { ... }）；JSON 无引用语义，按普通值展开。
+      this.pos++;
+      this.skipWs();
+      if (this.pos >= this.len) this.fail('引用标记 “&” 后缺少值');
+      return this.parseValue();
+    }
     if (ch === "'" || ch === '"') return this.parseQuotedString();
     if (ch === '[') {
       this.pos++;
