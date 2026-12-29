@@ -299,7 +299,7 @@
       }
       if (this.searchInput.value === '') {
         this.countEl.textContent = '第 0 / 0 项';
-        this.messageEl.textContent = '输入关键词开始搜索；按 Enter 跳到下一项，Shift + Enter 跳到上一项。';
+        this.messageEl.textContent = '';
         return;
       }
       if (!hasMatches) {
@@ -313,16 +313,16 @@
       this.countEl.title = this.truncated ? '匹配项超过 ' + MAX_MATCHES + ' 个，仅列出前 ' + MAX_MATCHES + ' 个' : '';
       var match = this.matches[this.currentIndex];
       var caret = SL.getCaretInfo(this.textarea.value, match.start);
-      var detail = '当前位于第 ' + caret.line + ' 行第 ' + caret.column + ' 列。';
+      var detail = '当前位于第 ' + caret.line + ' 行第 ' + caret.column + ' 列';
       if (this.truncated) {
-        detail = '匹配项超过 ' + MAX_MATCHES + ' 个，仅列出前 ' + MAX_MATCHES + ' 个，请缩短关键词；' + detail;
+        detail = '匹配超过 ' + MAX_MATCHES + ' 项，仅列出前 ' + MAX_MATCHES + ' 项 · ' + detail;
       } else {
-        detail = '共找到 ' + SL.num(this.matches.length) + ' 个匹配项；' + detail;
+        detail = '共 ' + SL.num(this.matches.length) + ' 项 · ' + detail;
       }
       if (this.highlightSkipped) {
-        detail = '文本超过 150 万字符，已暂停高亮以保持流畅；' + detail;
+        detail = '文本超过 150 万字符，已暂停高亮 · ' + detail;
       }
-      this.messageEl.textContent = detail + ' Enter 下一项 · Shift + Enter 上一项。';
+      this.messageEl.textContent = detail;
     }
 
     navigate(delta) {

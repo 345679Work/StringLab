@@ -32,7 +32,7 @@ load('js/diff.js');
 load('js/search.js');
 [
   'encoding.js', 'quick-replace.js', 'lang-convert.js', 'code-style.js',
-  'formatters.js', 'text.js', 'data.js', 'image.js'
+  'formatters.js', 'text.js', 'data.js'
 ].forEach((name) => load('js/templates/' + name));
 
 const SL = sandbox.SL;
@@ -391,11 +391,11 @@ async function runTemplate(key, original, extra) {
 
   console.log('\n模板注册表与模板执行');
 
-  await test('八类模板全部注册，ID 不重复', () => {
-    assert.equal(SL.templates.categories().length, 8);
+  await test('七类模板全部注册，ID 不重复', () => {
+    assert.equal(SL.templates.categories().length, 7);
     const ids = SL.templates.categories().map((cat) => cat.id);
-    assert.deepEqual(plain(ids), ['encoding', 'quick', 'lang', 'code-style', 'formatters', 'text', 'data', 'image']);
-    assert.equal(SL.templates.count(), 12 + 4 + 5 + 8 + 8 + 14 + 7 + 5);
+    assert.deepEqual(plain(ids), ['encoding', 'quick', 'lang', 'code-style', 'formatters', 'text', 'data']);
+    assert.equal(SL.templates.count(), 12 + 4 + 5 + 8 + 8 + 14 + 7);
   });
 
   await test('编码类模板往返', async () => {
@@ -483,20 +483,12 @@ async function runTemplate(key, original, extra) {
     assert.match(emptySum.message, /没有可求和的数值/);
   });
 
-  await test('图片类模板在无图片时给出明确提示', async () => {
-    await assert.rejects(() => runTemplate('image/image-decode', '', { image: null }), /图片区还没有图片/);
-    await assert.rejects(() => runTemplate('image/image-to-base64', '', { image: null }), /图片区还没有图片/);
-    await assert.rejects(() => runTemplate('image/base64-to-image', '', { image: null, processed: '', images: {} }), /没有 Base64 源/);
-  });
-
   await test('字符串生成二维码 / 条形码的输入校验', async () => {
     assert.throws(() => SL.Images.generateQr(''), /原始数据为空/);
     assert.throws(() => SL.Images.generateQr('  \n '), /原始数据为空/);
     assert.throws(() => SL.Images.generateBarcode('中文'), /仅支持 ASCII/);
     assert.throws(() => SL.Images.generateBarcode('x'.repeat(121)), /内容过长/);
     assert.throws(() => SL.Images.generateBarcode('   '), /原始数据为空/);
-    await assert.rejects(() => runTemplate('image/text-to-qrcode', '', { images: {} }), /原始数据为空/);
-    await assert.rejects(() => runTemplate('image/text-to-barcode', '中文', { images: {} }), /仅支持 ASCII/);
   });
 
   console.log('\n历史记录与替换展开');

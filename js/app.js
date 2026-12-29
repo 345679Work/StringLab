@@ -61,13 +61,25 @@
       themeSwitch: byId('themeSwitch'),
       colorInputs: SL.$$('#colorStrip input[type="color"]'),
       resetColors: byId('resetColors'),
-      templatesLayer: byId('templatesLayer'),
+      paletteWrap: byId('paletteWrap'),
+      paletteToggle: byId('paletteToggle'),
+      palettePanel: byId('palettePanel'),
+      paletteDots: SL.$$('#paletteWrap .palette-dots i'),
+      helpButtons: SL.$$('.help-btn'),
+      helpTooltip: byId('helpTooltip'),
+      workbench: byId('workbench'),
+      templatePanel: byId('templatesPanel'),
+      templatesInner: byId('templatesInner'),
       templateContainer: byId('templateCategories'),
       templateCount: byId('templateCount'),
       expandAll: byId('expandAllTemplates'),
       collapseAll: byId('collapseAllTemplates'),
-      templateToggle: byId('toggleTemplatesLayer'),
-      templateToggleLabel: byId('toggleTemplatesLayerLabel'),
+      templateFilter: byId('templateFilter'),
+      clearTemplateFilter: byId('clearTemplateFilter'),
+      templateFilterInfo: byId('templateFilterInfo'),
+      templatesRailInfo: byId('templatesRailInfo'),
+      collapseTemplatesBtn: byId('collapseTemplatesBtn'),
+      templatesExpandBtn: byId('templatesExpandBtn'),
       delimiterChips: byId('delimiterChips'),
       delimiterSelectionCount: byId('delimiterSelectionCount'),
       splitBtn: byId('splitBtn'),
@@ -182,6 +194,10 @@
           if (palette[key]) input.value = palette[key];
         });
       }
+      refs.paletteDots.forEach(function (dot) {
+        var key = dot.dataset.preview;
+        if (palette[key]) dot.style.backgroundColor = palette[key];
+      });
     }
 
     function syncThemeButtons() {
@@ -223,8 +239,112 @@
       savePrefs();
       SL.toast('已恢复当前' + (state.theme === 'light' ? '白天' : '黑夜') + '主题的默认配色', 'success', { duration: 1900 });
     });
+
+    function setPaletteOpen(open) {
+      var next = !!open;
+      refs.palettePanel.hidden = !next;
+      refs.paletteToggle.setAttribute('aria-expanded', String(next));
+      refs.paletteWrap.classList.toggle('is-open', next);
+    }
+
+    refs.paletteToggle.addEventListener('click', function () {
+      setPaletteOpen(refs.palettePanel.hidden);
+    });
+    document.addEventListener('click', function (event) {
+      if (refs.palettePanel.hidden) return;
+      if (!refs.paletteWrap.contains(event.target)) setPaletteOpen(false);
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || refs.palettePanel.hidden) return;
+      setPaletteOpen(false);
+      try { refs.paletteToggle.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+    });
     syncThemeButtons();
     applyPalette(true);
+
+    /* ----------------------------------------------------------------------
+     * 面板帮助提示（标题旁的 ? 图标）
+     * -------------------------------------------------------------------- */
+
+    var activeHelpButton = null;
+
+    function isHelpKeyboardFocus(button) {
+      try {
+        return button === document.activeElement && button.matches(':focus-visible');
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function positionHelpTooltip() {
+      if (!activeHelpButton || refs.helpTooltip.hidden) return;
+      var tip = refs.helpTooltip;
+      var rect = activeHelpButton.getBoundingClientRect();
+      var gap = 8;
+      var margin = 8;
+      var viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      var viewportHeight = window.innerHeight;
+      tip.style.left = '0px';
+      tip.style.top = '0px';
+      var width = tip.offsetWidth;
+      var height = tip.offsetHeight;
+      var left = rect.left;
+      if (left + width > viewportWidth - margin) left = viewportWidth - margin - width;
+      if (left < margin) left = margin;
+      var top = rect.bottom + gap;
+      if (top + height > viewportHeight - margin) top = rect.top - gap - height;
+      if (top < margin) top = margin;
+      tip.style.left = Math.round(left) + 'px';
+      tip.style.top = Math.round(top) + 'px';
+    }
+
+    function showHelpTooltip(button) {
+      if (!button || !button.dataset.help) return;
+      if (activeHelpButton && activeHelpButton !== button) {
+        activeHelpButton.removeAttribute('aria-describedby');
+      }
+      activeHelpButton = button;
+      button.setAttribute('aria-describedby', 'helpTooltip');
+      refs.helpTooltip.textContent = button.dataset.help;
+      refs.helpTooltip.hidden = false;
+      positionHelpTooltip();
+    }
+
+    function hideHelpTooltip(button) {
+      if (!activeHelpButton) return;
+      if (button && button !== activeHelpButton) return;
+      activeHelpButton.removeAttribute('aria-describedby');
+      activeHelpButton = null;
+      refs.helpTooltip.hidden = true;
+      refs.helpTooltip.textContent = '';
+    }
+
+    refs.helpButtons.forEach(function (button) {
+      button.addEventListener('mouseenter', function () { showHelpTooltip(button); });
+      button.addEventListener('mouseleave', function () {
+        if (!isHelpKeyboardFocus(button)) hideHelpTooltip(button);
+      });
+      button.addEventListener('focus', function () { showHelpTooltip(button); });
+      button.addEventListener('blur', function () {
+        if (!button.matches(':hover')) hideHelpTooltip(button);
+      });
+      button.addEventListener('click', function () { showHelpTooltip(button); });
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!activeHelpButton || activeHelpButton.contains(event.target)) return;
+      hideHelpTooltip();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !activeHelpButton) return;
+      hideHelpTooltip();
+    });
+    window.addEventListener('scroll', function () {
+      if (activeHelpButton) hideHelpTooltip();
+    }, true);
+    window.addEventListener('resize', function () {
+      if (activeHelpButton) positionHelpTooltip();
+    });
 
     /* ----------------------------------------------------------------------
      * 通用 DOM 与文本框基础
@@ -542,6 +662,7 @@
           button.type = 'button';
           button.className = 'tpl-btn';
           button.dataset.template = item.key;
+          button.dataset.searchText = [item.label, item.hint || '', item.key, category.title].join(' ').toLowerCase();
           button.title = item.label + (item.hint ? ' — ' + item.hint : '');
           button.innerHTML = '<span class="tpl-btn-main">' + SL.escapeHtml(item.label) + '</span>' +
             (item.hint ? '<span class="tpl-btn-hint">' + SL.escapeHtml(item.hint) + '</span>' : '');
@@ -553,6 +674,8 @@
         refs.templateContainer.appendChild(section);
       });
       refs.templateCount.textContent = SL.templates.count() + ' 项';
+      refs.templatesRailInfo.textContent = SL.templates.count() + ' 项 · 点击展开';
+      if (typeof applyTemplateFilter === 'function') applyTemplateFilter();
     }
 
     function setCategoryOpen(id, open) {
@@ -574,6 +697,7 @@
       if (!target || typeof target.closest !== 'function') return;
       var head = target.closest('.tpl-cat-head');
       if (head) {
+        if (refs.templateContainer.classList.contains('is-filtering')) return;
         var section = head.closest('.tpl-cat');
         if (!section) return;
         var id = section.dataset.category;
@@ -587,26 +711,75 @@
     refs.expandAll.addEventListener('click', function () { setAllCategories(true); });
     refs.collapseAll.addEventListener('click', function () { setAllCategories(false); });
 
+    function applyTemplateFilter() {
+      var query = refs.templateFilter.value.trim().toLowerCase();
+      var filtering = query !== '';
+      var totalMatches = 0;
+      refs.templateContainer.classList.toggle('is-filtering', filtering);
+      refs.clearTemplateFilter.hidden = !filtering;
+      SL.$$('.tpl-cat', refs.templateContainer).forEach(function (section) {
+        var matches = 0;
+        SL.$$('.tpl-btn', section).forEach(function (button) {
+          var hit = !filtering || (button.dataset.searchText || '').indexOf(query) !== -1;
+          button.hidden = !hit;
+          if (hit) matches++;
+        });
+        section.hidden = filtering && matches === 0;
+        section.classList.toggle('has-match', filtering && matches > 0);
+        totalMatches += matches;
+      });
+      if (filtering) {
+        refs.templateFilterInfo.hidden = false;
+        refs.templateFilterInfo.classList.toggle('is-empty', totalMatches === 0);
+        refs.templateFilterInfo.textContent = totalMatches
+          ? '筛选到 ' + totalMatches + ' 项模板'
+          : '没有匹配的模板，换个关键词试试';
+      } else {
+        refs.templateFilterInfo.hidden = true;
+        refs.templateFilterInfo.classList.remove('is-empty');
+        refs.templateFilterInfo.textContent = '';
+      }
+    }
+
+    refs.templateFilter.addEventListener('input', applyTemplateFilter);
+    refs.templateFilter.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && refs.templateFilter.value !== '') {
+        event.stopPropagation();
+        refs.templateFilter.value = '';
+        applyTemplateFilter();
+      }
+    });
+    refs.clearTemplateFilter.addEventListener('click', function () {
+      refs.templateFilter.value = '';
+      applyTemplateFilter();
+      try { refs.templateFilter.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+    });
+
     function syncTemplatesLayerState() {
       var collapsed = !!state.templatesCollapsed;
-      refs.templatesLayer.classList.toggle('is-collapsed', collapsed);
-      refs.templatesLayer.dataset.collapsed = String(collapsed);
-      refs.templateToggle.setAttribute('aria-expanded', String(!collapsed));
-      refs.templateToggle.title = collapsed ? '展开整个操作模板层' : '收起整个操作模板层';
-      refs.templateToggleLabel.textContent = collapsed ? '展开模板层' : '收起模板层';
-      var use = refs.templateToggle.querySelector('use');
-      if (use) use.setAttribute('href', collapsed ? '#i-chevron-down' : '#i-chevron-up');
+      refs.workbench.classList.toggle('left-collapsed', collapsed);
+      refs.templatePanel.classList.toggle('is-collapsed', collapsed);
+      refs.templatesInner.hidden = collapsed;
+      refs.collapseTemplatesBtn.setAttribute('aria-expanded', String(!collapsed));
+      refs.templatesExpandBtn.setAttribute('aria-expanded', String(!collapsed));
     }
 
     function setTemplatesCollapsed(collapsed) {
       state.templatesCollapsed = !!collapsed;
       syncTemplatesLayerState();
       savePrefs();
+      requestAnimationFrame(function () {
+        if (search) search.syncGeometry();
+        if (collapsed) {
+          try { refs.templatesExpandBtn.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+        } else {
+          try { refs.templateFilter.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+        }
+      });
     }
 
-    refs.templateToggle.addEventListener('click', function () {
-      setTemplatesCollapsed(!state.templatesCollapsed);
-    });
+    refs.collapseTemplatesBtn.addEventListener('click', function () { setTemplatesCollapsed(true); });
+    refs.templatesExpandBtn.addEventListener('click', function () { setTemplatesCollapsed(false); });
     syncTemplatesLayerState();
     renderTemplates();
 
@@ -869,12 +1042,21 @@
     refs.decodeImageBtn.addEventListener('click', handleDecodeImageClick);
     refs.imageToBase64Btn.addEventListener('click', handleImageToBase64Click);
     refs.base64ToImageBtn.addEventListener('click', handleBase64ToImageClick);
-    refs.textToQrBtn.addEventListener('click', function () {
-      runTemplate('image/text-to-qrcode', refs.textToQrBtn);
-    });
-    refs.textToBarcodeBtn.addEventListener('click', function () {
-      runTemplate('image/text-to-barcode', refs.textToBarcodeBtn);
-    });
+
+    function handleGenerateFromText(kind) {
+      try {
+        var generated = kind === 'barcode'
+          ? SL.Images.generateBarcode(fields.original.value)
+          : SL.Images.generateQr(fields.original.value);
+        imageManager.useGeneratedImage(generated);
+        SL.toast(generated.notice, 'success');
+      } catch (error) {
+        SL.toast(error && error.message ? error.message : String(error), 'error');
+      }
+    }
+
+    refs.textToQrBtn.addEventListener('click', function () { handleGenerateFromText('qrcode'); });
+    refs.textToBarcodeBtn.addEventListener('click', function () { handleGenerateFromText('barcode'); });
 
     /* ----------------------------------------------------------------------
      * 全局快捷键
@@ -889,6 +1071,7 @@
       if (mod && !event.altKey && key === 'f') {
         if (refs.diffDialog.open) return;
         event.preventDefault();
+        setPaletteOpen(false);
         refs.searchInput.focus();
         refs.searchInput.select();
         return;
