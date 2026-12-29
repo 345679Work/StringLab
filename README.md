@@ -214,6 +214,11 @@ stringlab/
 │  └─ licenses/                各依赖的许可与第三方声明
 ├─ tests/
 │  └─ core.test.js             Node 核心逻辑测试（无第三方依赖）
+├─ tools/
+│  ├─ capture-docs.mjs         开发用文档截图生成器（12 个固定场景）
+│  ├─ package.json             开发脚本与 playwright-core 版本
+│  ├─ package-lock.json        开发依赖锁定
+│  └─ .gitignore               忽略 node_modules 与临时输出
 └─ docs/
    ├─ desktop-dark.png
    ├─ desktop-light.png
@@ -228,6 +233,35 @@ stringlab/
    ├─ diff-dialog.png
    └─ mobile.png
 ```
+
+## 文档截图（开发工具）
+
+页面运行仍然不需要 Node、npm 或构建；`tools/` 只在维护 `docs/` 截图时使用。
+
+首次使用：
+
+```powershell
+cd tools
+npm install
+```
+
+一次重新生成全部 12 张预览图（默认输出到 `../docs/`）：
+
+```powershell
+npm run shots
+```
+
+常用参数（`npm run shots -- ...`）：
+
+- `--only desktop-dark,palette-open`：只生成指定场景；
+- `--out .capture-test`：先输出到 `tools/.capture-test/` 检查，再决定是否覆盖 `docs/`；
+- `--list`：列出全部场景名与说明；
+- `--headed`：显示浏览器窗口，便于调试场景；
+- 可用 `CHROME_PATH` 或 `CHROME_CHANNEL` 指定 Chrome / Chromium / Edge。
+
+脚本会启动本地静态服务器与系统 Chrome，每个场景使用独立浏览器上下文（自动清空本地偏好）：填样例文本、运行模板并收藏、切换主题 / 色彩风格 / 去色开关、打开帮助或差异弹窗等，全部通过真实界面交互完成；截图写入目标目录后，如果出现 `console.error`、`pageerror` 或失败请求会以非零状态退出。场景与样例集中在 `tools/capture-docs.mjs` 的 `SCENES` 中，后续界面调整只需维护这一处。
+
+需要让子代理更新截图时，直接让它运行 `cd tools && npm run shots`（建议先 `--out .capture-test` 检查），再确认 `docs/` 的变化即可，不需要再临时编写浏览器驱动脚本。这里没有在正式网页中加入“截图开发模式”代码，因此不会增加页面体积或影响运行时行为。
 
 ## 测试
 
@@ -253,6 +287,8 @@ node tests\core.test.js
 | [@zxing/library](https://github.com/zxing-js/library) | 0.23.0 | QR 生成；一维码 / 二维码 / 多格式识别 | Apache-2.0 |
 | [JsBarcode](https://github.com/lindell/JsBarcode) | 3.12.3 | Code 128 条形码生成 | MIT |
 | [Prettier](https://prettier.io/) | 3.10.3 | JS / CSS / HTML / Markdown 格式化 | MIT（含第三方声明） |
+
+开发工具 `tools/` 另使用 `playwright-core` 1.66.1（Apache-2.0），仅用于文档截图，不随页面加载。
 
 完整许可文本保存在 `vendor/licenses/`。本项目不收集、不上传任何文本或图片；只有浏览器本地存储保存主题、白天 / 黑夜色彩风格、各模式手动配色、大面积去色开关、分隔符、分类展开状态、左栏折叠状态、收藏模板、模板使用次数、最近使用记录与快捷区折叠状态。
 

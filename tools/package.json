@@ -1,0 +1,14 @@
+{
+  "name": "stringlab-docs-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StringLab 文档截图的开发工具（不参与页面运行）",
+  "type": "module",
+  "scripts": {
+    "shots": "node capture-docs.mjs",
+    "shots:list": "node capture-docs.mjs --list"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
