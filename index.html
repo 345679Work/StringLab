@@ -19,10 +19,12 @@
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.lightStyle = typeof styles.light === 'string' ? styles.light : 'paper';
         document.documentElement.dataset.darkStyle = typeof styles.dark === 'string' ? styles.dark : 'midnight';
+        document.documentElement.dataset.desaturate = saved && saved.desaturate === true ? 'true' : 'false';
       } catch (error) {
         document.documentElement.dataset.theme = 'dark';
         document.documentElement.dataset.lightStyle = 'paper';
         document.documentElement.dataset.darkStyle = 'midnight';
+        document.documentElement.dataset.desaturate = 'false';
       }
     })();
   </script>
@@ -289,6 +291,13 @@
                 <div class="style-row">
                   <span class="style-tone-label"><svg class="icon"><use href="#i-moon"></use></svg>黑夜 · 深色</span>
                   <div class="style-options" id="darkStyleOptions" role="group" aria-label="黑夜色彩风格"></div>
+                </div>
+                <div class="desaturate-row">
+                  <div class="desaturate-copy">
+                    <strong>大面积去色</strong>
+                    <span>把背景、面板、边框与文字设为 0 饱和度；保留强调色与高亮色</span>
+                  </div>
+                  <button type="button" class="switch" id="desaturateToggle" role="switch" aria-checked="false" aria-label="大面积区域去色（0 饱和度）" title="将大面积区域的色彩改为 0 饱和度，保留按钮与高亮颜色"><span class="switch-knob" aria-hidden="true"></span></button>
                 </div>
               </div>
               <div class="color-strip" id="colorStrip">

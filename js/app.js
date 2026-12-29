@@ -115,6 +115,73 @@
     return { light: sanitizeColors(raw.light), dark: sanitizeColors(raw.dark) };
   }
 
+  var SURFACE_VARIABLES = [
+    '--bg', '--bg-soft', '--panel', '--panel-solid', '--panel-2', '--panel-3', '--panel-4',
+    '--border', '--border-strong', '--text', '--text-2', '--muted', '--input-bg', '--input-border',
+    '--shadow', '--shadow-soft', '--glow-2', '--grid-line', '--code-bg'
+  ];
+
+  function clampChannel(value) {
+    return Math.max(0, Math.min(255, Math.round(value)));
+  }
+
+  function parseCssColorToken(token) {
+    var text = String(token).trim();
+    if (text.charAt(0) === '#') {
+      var hex = text.slice(1);
+      if (!/^(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(hex)) return null;
+      if (hex.length === 3 || hex.length === 4) {
+        hex = hex.split('').map(function (ch) { return ch + ch; }).join('');
+      }
+      return {
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+        a: hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1
+      };
+    }
+    var match = /^rgba?\(([^)]+)\)$/i.exec(text);
+    if (!match) return null;
+    var parts = match[1].replace(/\//g, ' ').split(/[,\s]+/).filter(function (part) { return part !== ''; });
+    if (parts.length < 3) return null;
+    function channel(part) {
+      var value = parseFloat(part);
+      if (!isFinite(value)) return NaN;
+      return part.charAt(part.length - 1) === '%' ? value * 2.55 : value;
+    }
+    var r = channel(parts[0]);
+    var g = channel(parts[1]);
+    var b = channel(parts[2]);
+    var a = parts.length > 3 ? parseFloat(parts[3]) : 1;
+    if (parts.length > 3 && parts[3].charAt(parts[3].length - 1) === '%') a /= 100;
+    if (![r, g, b, a].every(isFinite)) return null;
+    return { r: clampChannel(r), g: clampChannel(g), b: clampChannel(b), a: Math.max(0, Math.min(1, a)) };
+  }
+
+  function grayscaleLuminance(color) {
+    return clampChannel(0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b);
+  }
+
+  function grayscaleToken(token) {
+    var color = parseCssColorToken(token);
+    if (!color) return token;
+    var y = grayscaleLuminance(color);
+    if (color.a >= 0.999) return 'rgb(' + y + ', ' + y + ', ' + y + ')';
+    return 'rgba(' + y + ', ' + y + ', ' + y + ', ' + Math.round(color.a * 10000) / 10000 + ')';
+  }
+
+  function desaturateCssValue(value) {
+    return String(value).replace(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi, grayscaleToken);
+  }
+
+  function grayscaleHex(hex) {
+    var color = parseCssColorToken(hex);
+    if (!color) return hex;
+    var y = grayscaleLuminance(color);
+    var part = y.toString(16).padStart(2, '0');
+    return '#' + part + part + part;
+  }
+
   function ensureArray(value) {
     return Array.isArray(value) ? value.slice() : [];
   }
@@ -124,6 +191,7 @@
       themeSwitch: byId('themeSwitch'),
       colorInputs: SL.$$('#colorStrip input[type="color"]'),
       resetColors: byId('resetColors'),
+      desaturateToggle: byId('desaturateToggle'),
       lightStyleOptions: byId('lightStyleOptions'),
       darkStyleOptions: byId('darkStyleOptions'),
       paletteWrap: byId('paletteWrap'),
@@ -237,6 +305,7 @@
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
       colors: storedOverrides,
       styles: storedStyles,
+      desaturate: saved.desaturate === true,
       templatesCollapsed: saved.templatesCollapsed === true,
       selectedDelimiters: Array.isArray(saved.delimiters)
         ? saved.delimiters.filter(function (id, index, arr) { return knownDelimiterIds.indexOf(id) !== -1 && arr.indexOf(id) === index; })
@@ -276,7 +345,8 @@
         colorOverrides: {
           light: state.colors.light ? Object.assign({}, state.colors.light) : null,
           dark: state.colors.dark ? Object.assign({}, state.colors.dark) : null
-        }
+        },
+        desaturate: state.desaturate === true
       };
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -293,6 +363,20 @@
       return Object.assign({}, getColorStyle(state.theme, state.styles[state.theme]).colors, state.colors[state.theme] || {});
     }
 
+    function applySurfaceDesaturation() {
+      var root = document.documentElement;
+      SURFACE_VARIABLES.forEach(function (name) { root.style.removeProperty(name); });
+      if (!state.desaturate) return;
+      var computed = getComputedStyle(root);
+      var values = {};
+      SURFACE_VARIABLES.forEach(function (name) {
+        values[name] = computed.getPropertyValue(name).trim();
+      });
+      SURFACE_VARIABLES.forEach(function (name) {
+        if (values[name]) root.style.setProperty(name, desaturateCssValue(values[name]));
+      });
+    }
+
     function applyPalette(syncInputs) {
       palette = currentPalette();
       var root = document.documentElement;
@@ -302,7 +386,8 @@
       root.style.setProperty('--accent-rgb', accentRgb.r + ', ' + accentRgb.g + ', ' + accentRgb.b);
       root.style.setProperty('--accent-soft', SL.rgba(palette.accent, dark ? 0.12 : 0.09));
       root.style.setProperty('--accent-contrast', SL.relativeLuminance(palette.accent) > 0.42 ? '#041b18' : '#ffffff');
-      root.style.setProperty('--glow-1', SL.rgba(palette.accent, dark ? 0.10 : 0.09));
+      var glowSource = state.desaturate ? grayscaleHex(palette.accent) : palette.accent;
+      root.style.setProperty('--glow-1', SL.rgba(glowSource, dark ? 0.10 : 0.09));
       root.style.setProperty('--hl-match', palette.match);
       root.style.setProperty('--hl-current', palette.current);
       root.style.setProperty('--hl-diff-add', palette.diffAdd);
@@ -323,6 +408,7 @@
         var key = dot.dataset.preview;
         if (palette[key]) dot.style.backgroundColor = palette[key];
       });
+      applySurfaceDesaturation();
     }
 
     function syncThemeButtons() {
@@ -364,6 +450,18 @@
       savePrefs();
       var style = getColorStyle(state.theme, state.styles[state.theme]);
       SL.toast('已恢复当前' + (state.theme === 'light' ? '白天' : '黑夜') + '风格“' + style.name + '”的默认配色', 'success', { duration: 1900 });
+    });
+
+    function syncDesaturateSwitch() {
+      refs.desaturateToggle.setAttribute('aria-checked', String(state.desaturate === true));
+      document.documentElement.dataset.desaturate = state.desaturate ? 'true' : 'false';
+    }
+
+    refs.desaturateToggle.addEventListener('click', function () {
+      state.desaturate = !state.desaturate;
+      syncDesaturateSwitch();
+      applyPalette(true);
+      savePrefs();
     });
 
     function renderStyleOptions() {
@@ -447,6 +545,7 @@
     renderStyleOptions();
     syncStyleButtons();
     syncThemeButtons();
+    syncDesaturateSwitch();
     applyPalette(true);
 
     /* ----------------------------------------------------------------------
