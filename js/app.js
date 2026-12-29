@@ -6,10 +6,62 @@
   var STORAGE_KEY = 'stringlab:prefs';
   var HEX_RE = /^#[0-9a-f]{6}$/i;
 
-  var DEFAULT_COLORS = {
-    dark: { accent: '#2dd4bf', match: '#facc15', current: '#fb923c', diffAdd: '#34d399', diffDel: '#fb7185' },
-    light: { accent: '#0f766e', match: '#eab308', current: '#f97316', diffAdd: '#059669', diffDel: '#ef4444' }
+  var COLOR_KEYS = ['accent', 'match', 'current', 'diffAdd', 'diffDel'];
+  var COLOR_STYLES = {
+    light: [
+      {
+        id: 'paper', name: '暖纸', isDefault: true,
+        preview: ['#f1ede4', '#fffdf8', '#0f766e', '#182330'],
+        colors: { accent: '#0f766e', match: '#eab308', current: '#f97316', diffAdd: '#059669', diffDel: '#ef4444' }
+      },
+      {
+        id: 'mist', name: '雾蓝',
+        preview: ['#e8f0f8', '#f7fbff', '#2563eb', '#152840'],
+        colors: { accent: '#2563eb', match: '#d97706', current: '#ea580c', diffAdd: '#059669', diffDel: '#dc2626' }
+      },
+      {
+        id: 'mint', name: '薄荷',
+        preview: ['#e7f3ec', '#f6fffa', '#0f766e', '#122d21'],
+        colors: { accent: '#0f766e', match: '#ca8a04', current: '#ea580c', diffAdd: '#047857', diffDel: '#dc2626' }
+      },
+      {
+        id: 'blush', name: '樱粉',
+        preview: ['#f8ebf0', '#fff9fb', '#be185d', '#341b28'],
+        colors: { accent: '#be185d', match: '#ca8a04', current: '#ea580c', diffAdd: '#059669', diffDel: '#be123c' }
+      }
+    ],
+    dark: [
+      {
+        id: 'midnight', name: '蓝黑', isDefault: true,
+        preview: ['#070c12', '#0f1823', '#2dd4bf', '#e9f1f8'],
+        colors: { accent: '#2dd4bf', match: '#facc15', current: '#fb923c', diffAdd: '#34d399', diffDel: '#fb7185' }
+      },
+      {
+        id: 'graphite', name: '石墨',
+        preview: ['#0c0e10', '#171a1d', '#3b82f6', '#eef1f4'],
+        colors: { accent: '#3b82f6', match: '#facc15', current: '#fb923c', diffAdd: '#4ade80', diffDel: '#fb7185' }
+      },
+      {
+        id: 'forest', name: '森夜',
+        preview: ['#05100c', '#0d1c16', '#4ade80', '#e7f4ed'],
+        colors: { accent: '#4ade80', match: '#fde047', current: '#fb923c', diffAdd: '#86efac', diffDel: '#fb7185' }
+      },
+      {
+        id: 'nebula', name: '极光紫',
+        preview: ['#090613', '#181027', '#a855f7', '#f0eafa'],
+        colors: { accent: '#a855f7', match: '#fde047', current: '#fb923c', diffAdd: '#5eead4', diffDel: '#fb7185' }
+      }
+    ]
   };
+
+  function colorStyleList(tone) {
+    return tone === 'light' ? COLOR_STYLES.light : COLOR_STYLES.dark;
+  }
+
+  function getColorStyle(tone, id) {
+    var list = colorStyleList(tone);
+    return list.filter(function (style) { return style.id === id; })[0] || list[0];
+  }
 
   var DELIMITERS = [
     { id: 'comma', char: ',', label: '逗号', glyph: ',' },
@@ -52,10 +104,15 @@
   function sanitizeColors(raw) {
     if (!raw || typeof raw !== 'object') return null;
     var out = {};
-    Object.keys(DEFAULT_COLORS.dark).forEach(function (key) {
+    COLOR_KEYS.forEach(function (key) {
       if (typeof raw[key] === 'string' && HEX_RE.test(raw[key])) out[key] = raw[key].toLowerCase();
     });
     return Object.keys(out).length ? out : null;
+  }
+
+  function sanitizeColorOverrides(raw) {
+    if (!raw || typeof raw !== 'object') return { light: null, dark: null };
+    return { light: sanitizeColors(raw.light), dark: sanitizeColors(raw.dark) };
   }
 
   function ensureArray(value) {
@@ -67,6 +124,8 @@
       themeSwitch: byId('themeSwitch'),
       colorInputs: SL.$$('#colorStrip input[type="color"]'),
       resetColors: byId('resetColors'),
+      lightStyleOptions: byId('lightStyleOptions'),
+      darkStyleOptions: byId('darkStyleOptions'),
       paletteWrap: byId('paletteWrap'),
       paletteToggle: byId('paletteToggle'),
       palettePanel: byId('palettePanel'),
@@ -165,9 +224,19 @@
       return out;
     }
 
+    var legacyColors = sanitizeColors(saved.colors);
+    var storedOverrides = saved.colorOverrides !== undefined
+      ? sanitizeColorOverrides(saved.colorOverrides)
+      : { light: legacyColors, dark: legacyColors ? Object.assign({}, legacyColors) : null };
+    var storedStyles = {
+      light: getColorStyle('light', saved.styles && saved.styles.light).id,
+      dark: getColorStyle('dark', saved.styles && saved.styles.dark).id
+    };
+
     var state = {
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
-      colors: sanitizeColors(saved.colors),
+      colors: storedOverrides,
+      styles: storedStyles,
       templatesCollapsed: saved.templatesCollapsed === true,
       selectedDelimiters: Array.isArray(saved.delimiters)
         ? saved.delimiters.filter(function (id, index, arr) { return knownDelimiterIds.indexOf(id) !== -1 && arr.indexOf(id) === index; })
@@ -199,9 +268,16 @@
           frequent: state.quickOpen.frequent !== false,
           favorites: state.quickOpen.favorites !== false,
           recent: state.quickOpen.recent !== false
+        },
+        styles: {
+          light: state.styles.light,
+          dark: state.styles.dark
+        },
+        colorOverrides: {
+          light: state.colors.light ? Object.assign({}, state.colors.light) : null,
+          dark: state.colors.dark ? Object.assign({}, state.colors.dark) : null
         }
       };
-      if (state.colors) data.colors = Object.assign({}, state.colors);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       } catch (error) {
@@ -214,7 +290,7 @@
      * -------------------------------------------------------------------- */
 
     function currentPalette() {
-      return Object.assign({}, DEFAULT_COLORS[state.theme], state.colors || {});
+      return Object.assign({}, getColorStyle(state.theme, state.styles[state.theme]).colors, state.colors[state.theme] || {});
     }
 
     function applyPalette(syncInputs) {
@@ -276,17 +352,75 @@
         var key = input.dataset.colorKey;
         var value = String(input.value || '').toLowerCase();
         if (!key || !HEX_RE.test(value)) return;
-        state.colors = Object.assign({}, state.colors || {});
-        state.colors[key] = value;
+        state.colors[state.theme] = Object.assign({}, state.colors[state.theme] || {});
+        state.colors[state.theme][key] = value;
         applyPalette(false);
         savePrefs();
       });
     });
     refs.resetColors.addEventListener('click', function () {
-      state.colors = null;
+      state.colors[state.theme] = null;
       applyPalette(true);
       savePrefs();
-      SL.toast('已恢复当前' + (state.theme === 'light' ? '白天' : '黑夜') + '主题的默认配色', 'success', { duration: 1900 });
+      var style = getColorStyle(state.theme, state.styles[state.theme]);
+      SL.toast('已恢复当前' + (state.theme === 'light' ? '白天' : '黑夜') + '风格“' + style.name + '”的默认配色', 'success', { duration: 1900 });
+    });
+
+    function renderStyleOptions() {
+      [['light', refs.lightStyleOptions], ['dark', refs.darkStyleOptions]].forEach(function (pair) {
+        var tone = pair[0];
+        var container = pair[1];
+        if (!container) return;
+        container.innerHTML = '';
+        colorStyleList(tone).forEach(function (style) {
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'style-btn';
+          button.dataset.tone = tone;
+          button.dataset.style = style.id;
+          button.title = style.name + (style.isDefault ? '（默认风格）' : '') + ' · 设为' + (tone === 'light' ? '白天' : '黑夜') + '风格（重置该色调手动配色）';
+          var swatches = document.createElement('span');
+          swatches.className = 'style-swatches';
+          swatches.setAttribute('aria-hidden', 'true');
+          style.preview.forEach(function (color) {
+            var dot = document.createElement('i');
+            dot.style.backgroundColor = color;
+            swatches.appendChild(dot);
+          });
+          var name = document.createElement('span');
+          name.className = 'style-name';
+          name.textContent = style.name;
+          button.appendChild(swatches);
+          button.appendChild(name);
+          container.appendChild(button);
+        });
+      });
+    }
+
+    function syncStyleButtons() {
+      SL.$$('.style-btn', refs.palettePanel).forEach(function (button) {
+        var tone = button.dataset.tone;
+        button.setAttribute('aria-pressed', String(state.styles[tone] === button.dataset.style));
+      });
+    }
+
+    function selectColorStyle(tone, styleId) {
+      if (tone !== 'light' && tone !== 'dark') return;
+      var style = getColorStyle(tone, styleId);
+      if (style.id !== styleId) return;
+      state.styles[tone] = style.id;
+      state.colors[tone] = null;
+      document.documentElement.dataset[tone === 'light' ? 'lightStyle' : 'darkStyle'] = style.id;
+      syncStyleButtons();
+      savePrefs();
+      if (tone === state.theme) applyPalette(true);
+      SL.toast('已将' + (tone === 'light' ? '白天' : '黑夜') + '风格设为“' + style.name + '”' + (tone === state.theme ? '' : '（切换到该模式时生效）'), 'success', { duration: 2100 });
+    }
+
+    refs.palettePanel.addEventListener('click', function (event) {
+      var button = event.target.closest ? event.target.closest('.style-btn') : null;
+      if (!button) return;
+      selectColorStyle(button.dataset.tone, button.dataset.style);
     });
 
     function setPaletteOpen(open) {
@@ -308,6 +442,10 @@
       setPaletteOpen(false);
       try { refs.paletteToggle.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
     });
+    document.documentElement.dataset.lightStyle = state.styles.light;
+    document.documentElement.dataset.darkStyle = state.styles.dark;
+    renderStyleOptions();
+    syncStyleButtons();
     syncThemeButtons();
     applyPalette(true);
 

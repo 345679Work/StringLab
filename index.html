@@ -15,9 +15,14 @@
         if (theme !== 'light' && theme !== 'dark') {
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
+        var styles = saved && saved.styles && typeof saved.styles === 'object' ? saved.styles : {};
         document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.lightStyle = typeof styles.light === 'string' ? styles.light : 'paper';
+        document.documentElement.dataset.darkStyle = typeof styles.dark === 'string' ? styles.dark : 'midnight';
       } catch (error) {
         document.documentElement.dataset.theme = 'dark';
+        document.documentElement.dataset.lightStyle = 'paper';
+        document.documentElement.dataset.darkStyle = 'midnight';
       }
     })();
   </script>
@@ -260,17 +265,31 @@
             <button type="button" class="seg-btn" data-theme-choice="dark" aria-pressed="true"><svg class="icon"><use href="#i-moon"></use></svg>黑夜</button>
           </div>
           <div class="palette-wrap" id="paletteWrap">
-            <button type="button" class="btn ghost btn-sm palette-toggle" id="paletteToggle" aria-expanded="false" aria-controls="palettePanel" title="展开 / 收起高亮配色">
+            <button type="button" class="btn ghost btn-sm palette-toggle" id="paletteToggle" aria-expanded="false" aria-controls="palettePanel" title="展开 / 收起配色与风格">
               <span class="palette-dots" aria-hidden="true">
                 <i data-preview="accent"></i><i data-preview="match"></i><i data-preview="current"></i><i data-preview="diffAdd"></i><i data-preview="diffDel"></i>
               </span>
-              <span>高亮配色</span>
+              <span>配色</span>
               <svg class="icon palette-caret"><use href="#i-chevron-down"></use></svg>
             </button>
             <div class="palette-panel" id="palettePanel" hidden>
               <div class="palette-panel-head">
-                <strong>高亮配色</strong>
-                <span>点击色块调整，即时生效</span>
+                <strong>配色与风格</strong>
+                <span>点击风格或色块，即时生效</span>
+              </div>
+              <div class="style-picker">
+                <div class="style-picker-head">
+                  <strong>色彩风格</strong>
+                  <span>选中会重置该色调配色</span>
+                </div>
+                <div class="style-row">
+                  <span class="style-tone-label"><svg class="icon"><use href="#i-sun"></use></svg>白天 · 浅色</span>
+                  <div class="style-options" id="lightStyleOptions" role="group" aria-label="白天色彩风格"></div>
+                </div>
+                <div class="style-row">
+                  <span class="style-tone-label"><svg class="icon"><use href="#i-moon"></use></svg>黑夜 · 深色</span>
+                  <div class="style-options" id="darkStyleOptions" role="group" aria-label="黑夜色彩风格"></div>
+                </div>
               </div>
               <div class="color-strip" id="colorStrip">
                 <label class="color-chip" title="按钮、图标与强调文字的主色调"><input type="color" data-color-key="accent" aria-label="主色调"><span>主色</span></label>
@@ -280,8 +299,8 @@
                 <label class="color-chip" title="差异对比中仅在辅助文本 / 左侧出现的内容"><input type="color" data-color-key="diffDel" aria-label="差异删除高亮色"><span>差异·辅助</span></label>
               </div>
               <div class="palette-panel-foot">
-                <span class="palette-note">配色调整会记在当前浏览器中</span>
-                <button type="button" class="btn ghost btn-sm" id="resetColors" title="恢复全部配色为默认值"><svg class="icon"><use href="#i-reset"></use></svg>重置配色</button>
+                <span class="palette-note">风格与配色会记在当前浏览器中</span>
+                <button type="button" class="btn ghost btn-sm" id="resetColors" title="恢复当前色调所选风格的默认配色"><svg class="icon"><use href="#i-reset"></use></svg>重置配色</button>
               </div>
             </div>
           </div>

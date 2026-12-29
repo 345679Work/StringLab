@@ -82,6 +82,157 @@ html[data-theme="light"] {
   --code-bg: #f9f5ee;
 }
 
+/* 色彩风格：按当前色调选择，默认的暖纸 / 蓝黑沿用上方变量 */
+html[data-theme="light"][data-light-style="mist"] {
+  --bg: #e8f0f8;
+  --bg-soft: #dde8f4;
+  --panel: rgba(248, 252, 255, 0.9);
+  --panel-solid: #f7fbff;
+  --panel-2: #eef5fc;
+  --panel-3: #e2ecf8;
+  --panel-4: #d4e2f2;
+  --border: rgba(31, 64, 104, 0.14);
+  --border-strong: rgba(31, 64, 104, 0.27);
+  --text: #152840;
+  --text-2: #36516e;
+  --muted: #5f7892;
+  --input-bg: #f6faff;
+  --input-border: rgba(31, 64, 104, 0.2);
+  --shadow: 0 20px 50px rgba(31, 64, 104, 0.12);
+  --shadow-soft: 0 8px 24px rgba(31, 64, 104, 0.08);
+  --glow-2: rgba(14, 165, 233, 0.065);
+  --grid-line: rgba(31, 64, 104, 0.045);
+  --danger: #dc2626;
+  --success: #059669;
+  --warning: #b45309;
+  --code-bg: #edf5fd;
+}
+
+html[data-theme="light"][data-light-style="mint"] {
+  --bg: #e7f3ec;
+  --bg-soft: #d9ebe1;
+  --panel: rgba(247, 255, 250, 0.9);
+  --panel-solid: #f6fffa;
+  --panel-2: #edf8f2;
+  --panel-3: #dff1e8;
+  --panel-4: #cfe8dc;
+  --border: rgba(21, 80, 57, 0.14);
+  --border-strong: rgba(21, 80, 57, 0.26);
+  --text: #122d21;
+  --text-2: #325846;
+  --muted: #5c7d6c;
+  --input-bg: #f5fdf8;
+  --input-border: rgba(21, 80, 57, 0.18);
+  --shadow: 0 20px 50px rgba(21, 80, 57, 0.11);
+  --shadow-soft: 0 8px 24px rgba(21, 80, 57, 0.07);
+  --glow-2: rgba(16, 185, 129, 0.06);
+  --grid-line: rgba(21, 80, 57, 0.045);
+  --danger: #dc2626;
+  --success: #047857;
+  --warning: #b45309;
+  --code-bg: #ecf8f1;
+}
+
+html[data-theme="light"][data-light-style="blush"] {
+  --bg: #f8ebf0;
+  --bg-soft: #f1dfe7;
+  --panel: rgba(255, 249, 252, 0.9);
+  --panel-solid: #fff9fb;
+  --panel-2: #fbeff4;
+  --panel-3: #f5e0e8;
+  --panel-4: #edd0dc;
+  --border: rgba(110, 36, 66, 0.14);
+  --border-strong: rgba(110, 36, 66, 0.26);
+  --text: #341b28;
+  --text-2: #603b4f;
+  --muted: #866273;
+  --input-bg: #fff7fa;
+  --input-border: rgba(110, 36, 66, 0.18);
+  --shadow: 0 20px 50px rgba(110, 36, 66, 0.11);
+  --shadow-soft: 0 8px 24px rgba(110, 36, 66, 0.07);
+  --glow-2: rgba(236, 72, 153, 0.055);
+  --grid-line: rgba(110, 36, 66, 0.045);
+  --danger: #dc2626;
+  --success: #059669;
+  --warning: #b45309;
+  --code-bg: #fdf0f5;
+}
+
+html[data-theme="dark"][data-dark-style="graphite"] {
+  --bg: #0c0e10;
+  --bg-soft: #14171a;
+  --panel: rgba(23, 26, 29, 0.9);
+  --panel-solid: #171a1d;
+  --panel-2: #1c2024;
+  --panel-3: #252a2f;
+  --panel-4: #30363c;
+  --border: rgba(185, 195, 205, 0.14);
+  --border-strong: rgba(185, 195, 205, 0.28);
+  --text: #eef1f4;
+  --text-2: #c0c8d0;
+  --muted: #8d98a3;
+  --input-bg: #111417;
+  --input-border: rgba(185, 195, 205, 0.18);
+  --shadow: 0 20px 55px rgba(0, 0, 0, 0.42);
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --glow-2: rgba(96, 165, 250, 0.055);
+  --grid-line: rgba(185, 195, 205, 0.035);
+  --danger: #fb7185;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --code-bg: #0f1113;
+}
+
+html[data-theme="dark"][data-dark-style="forest"] {
+  --bg: #05100c;
+  --bg-soft: #091811;
+  --panel: rgba(13, 28, 22, 0.9);
+  --panel-solid: #0d1c16;
+  --panel-2: #11231b;
+  --panel-3: #183024;
+  --panel-4: #203e2f;
+  --border: rgba(137, 196, 166, 0.15);
+  --border-strong: rgba(137, 196, 166, 0.29);
+  --text: #e7f4ed;
+  --text-2: #b8d5c6;
+  --muted: #819f90;
+  --input-bg: #091712;
+  --input-border: rgba(137, 196, 166, 0.2);
+  --shadow: 0 20px 55px rgba(0, 0, 0, 0.4);
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.18);
+  --glow-2: rgba(52, 211, 153, 0.055);
+  --grid-line: rgba(137, 196, 166, 0.038);
+  --danger: #fb7185;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --code-bg: #06130d;
+}
+
+html[data-theme="dark"][data-dark-style="nebula"] {
+  --bg: #090613;
+  --bg-soft: #120b20;
+  --panel: rgba(24, 16, 39, 0.9);
+  --panel-solid: #181027;
+  --panel-2: #1d1530;
+  --panel-3: #291f41;
+  --panel-4: #382a56;
+  --border: rgba(188, 157, 240, 0.16);
+  --border-strong: rgba(188, 157, 240, 0.3);
+  --text: #f0eafa;
+  --text-2: #ccbbe8;
+  --muted: #9584b1;
+  --input-bg: #100a1b;
+  --input-border: rgba(188, 157, 240, 0.2);
+  --shadow: 0 20px 55px rgba(0, 0, 0, 0.46);
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.22);
+  --glow-2: rgba(168, 85, 247, 0.06);
+  --grid-line: rgba(188, 157, 240, 0.038);
+  --danger: #fb7185;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --code-bg: #0c0716;
+}
+
 *,
 *::before,
 *::after {
