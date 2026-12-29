@@ -25,6 +25,12 @@
     { id: 'dunhao', char: '、', label: '顿号', glyph: '、' }
   ];
   var DEFAULT_DELIMITERS = ['newline', 'comma'];
+  var QUICK_IDS = ['frequent', 'favorites', 'recent'];
+  var QUICK_META = {
+    frequent: { title: '常用模板', icon: 'zap', empty: '暂无使用记录，成功运行模板后会按次数取前 5 个。' },
+    favorites: { title: '收藏模板', icon: 'star', empty: '还没有收藏，点击模板右侧的 ☆ 收藏。' },
+    recent: { title: '最近使用', icon: 'clock', empty: '最近成功使用的 5 个模板会显示在这里。' }
+  };
 
   var FIELD_LABELS = { helper: '1 号辅助文本', original: '2 号原始数据', processed: '3 号处理后数据' };
   var FIELD_SHORT = { helper: '1 号', original: '2 号', processed: '3 号' };
@@ -71,6 +77,8 @@
       templatePanel: byId('templatesPanel'),
       templatesInner: byId('templatesInner'),
       templateContainer: byId('templateCategories'),
+      templateQuick: byId('templateQuick'),
+      templateList: byId('templateCategoryList'),
       templateCount: byId('templateCount'),
       expandAll: byId('expandAllTemplates'),
       collapseAll: byId('collapseAllTemplates'),
@@ -131,6 +139,31 @@
     var categories = SL.templates.categories();
     var allCategoryIds = categories.map(function (cat) { return cat.id; });
     var knownDelimiterIds = DELIMITERS.map(function (item) { return item.id; });
+    var knownTemplateKeys = [];
+    categories.forEach(function (cat) {
+      cat.items.forEach(function (item) { knownTemplateKeys.push(item.key); });
+    });
+    var templateOrder = {};
+    knownTemplateKeys.forEach(function (key, index) { templateOrder[key] = index; });
+
+    function sanitizeTemplateKeys(value, limit) {
+      if (!Array.isArray(value)) return [];
+      return value.filter(function (key, index, arr) {
+        return typeof key === 'string' && knownTemplateKeys.indexOf(key) !== -1 && arr.indexOf(key) === index;
+      }).slice(0, typeof limit === 'number' ? limit : value.length);
+    }
+
+    function sanitizeUsageCounts(raw) {
+      var out = {};
+      if (!raw || typeof raw !== 'object') return out;
+      Object.keys(raw).forEach(function (key) {
+        if (knownTemplateKeys.indexOf(key) === -1) return;
+        var count = Number(raw[key]);
+        if (!isFinite(count) || count < 1) return;
+        out[key] = Math.floor(count);
+      });
+      return out;
+    }
 
     var state = {
       theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark',
@@ -141,7 +174,15 @@
         : DEFAULT_DELIMITERS.slice(),
       openCategories: Array.isArray(saved.openCategories)
         ? saved.openCategories.filter(function (id, index, arr) { return allCategoryIds.indexOf(id) !== -1 && arr.indexOf(id) === index; })
-        : categories.filter(function (cat) { return cat.defaultOpen; }).map(function (cat) { return cat.id; })
+        : categories.filter(function (cat) { return cat.defaultOpen; }).map(function (cat) { return cat.id; }),
+      favorites: sanitizeTemplateKeys(saved.favorites),
+      usageCounts: sanitizeUsageCounts(saved.usageCounts),
+      recentTemplates: sanitizeTemplateKeys(saved.recentTemplates, 5),
+      quickOpen: {
+        frequent: !(saved.quickOpen && saved.quickOpen.frequent === false),
+        favorites: !(saved.quickOpen && saved.quickOpen.favorites === false),
+        recent: !(saved.quickOpen && saved.quickOpen.recent === false)
+      }
     };
     var palette = {};
 
@@ -150,7 +191,15 @@
         theme: state.theme,
         templatesCollapsed: state.templatesCollapsed,
         delimiters: state.selectedDelimiters.slice(),
-        openCategories: state.openCategories.slice()
+        openCategories: state.openCategories.slice(),
+        favorites: state.favorites.slice(),
+        usageCounts: Object.assign({}, state.usageCounts),
+        recentTemplates: state.recentTemplates.slice(),
+        quickOpen: {
+          frequent: state.quickOpen.frequent !== false,
+          favorites: state.quickOpen.favorites !== false,
+          recent: state.quickOpen.recent !== false
+        }
       };
       if (state.colors) data.colors = Object.assign({}, state.colors);
       try {
@@ -631,8 +680,151 @@
       if (head) head.setAttribute('aria-expanded', String(open));
     }
 
+    function isFavorite(key) {
+      return state.favorites.indexOf(key) !== -1;
+    }
+
+    function createTemplateItem(item, options) {
+      var opts = options || {};
+      var wrapper = document.createElement('div');
+      wrapper.className = 'tpl-item' + (opts.compact ? ' tpl-item-compact' : '');
+      wrapper.dataset.template = item.key;
+
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'tpl-btn';
+      button.dataset.template = item.key;
+      if (!opts.compact) {
+        button.dataset.searchText = [item.label, item.hint || '', item.key, opts.categoryTitle || ''].join(' ').toLowerCase();
+      }
+      button.title = item.label + (item.hint ? ' — ' + item.hint : '');
+      var main = document.createElement('span');
+      main.className = 'tpl-btn-main';
+      main.textContent = item.label;
+      button.appendChild(main);
+      if (!opts.compact && item.hint) {
+        var hint = document.createElement('span');
+        hint.className = 'tpl-btn-hint';
+        hint.textContent = item.hint;
+        button.appendChild(hint);
+      }
+      if (opts.compact && opts.count) {
+        var count = document.createElement('span');
+        count.className = 'tpl-quick-count';
+        count.textContent = SL.num(opts.count) + ' 次';
+        button.appendChild(count);
+      }
+      wrapper.appendChild(button);
+
+      var favorite = document.createElement('button');
+      favorite.type = 'button';
+      favorite.className = 'tpl-fav-btn';
+      favorite.dataset.template = item.key;
+      favorite.innerHTML = SL.icon('star');
+      var favored = isFavorite(item.key);
+      favorite.setAttribute('aria-pressed', String(favored));
+      favorite.setAttribute('aria-label', (favored ? '取消收藏：' : '收藏：') + item.label);
+      favorite.title = favored ? '取消收藏' : '收藏模板';
+      wrapper.appendChild(favorite);
+      return wrapper;
+    }
+
+    function syncFavoriteButtons() {
+      SL.$$('.tpl-fav-btn', refs.templateContainer).forEach(function (button) {
+        var key = button.dataset.template;
+        var item = SL.templates.get(key);
+        if (!item) return;
+        var favored = isFavorite(key);
+        button.setAttribute('aria-pressed', String(favored));
+        button.setAttribute('aria-label', (favored ? '取消收藏：' : '收藏：') + item.label);
+        button.title = favored ? '取消收藏' : '收藏模板';
+      });
+    }
+
+    function toggleFavorite(key) {
+      var item = SL.templates.get(key);
+      if (!item) return;
+      var index = state.favorites.indexOf(key);
+      if (index >= 0) state.favorites.splice(index, 1);
+      else state.favorites.push(key);
+      savePrefs();
+      syncFavoriteButtons();
+      renderQuickTemplates();
+    }
+
+    function topFrequentKeys() {
+      return Object.keys(state.usageCounts).filter(function (key) {
+        return SL.templates.get(key) && state.usageCounts[key] > 0;
+      }).sort(function (a, b) {
+        var diff = state.usageCounts[b] - state.usageCounts[a];
+        if (diff) return diff;
+        var recentA = state.recentTemplates.indexOf(a);
+        var recentB = state.recentTemplates.indexOf(b);
+        if (recentA === -1) recentA = 999;
+        if (recentB === -1) recentB = 999;
+        if (recentA !== recentB) return recentA - recentB;
+        return (templateOrder[a] || 0) - (templateOrder[b] || 0);
+      }).slice(0, 5);
+    }
+
+    function renderQuickTemplates() {
+      if (!refs.templateQuick) return;
+      refs.templateQuick.innerHTML = '';
+      var groups = {
+        frequent: { keys: topFrequentKeys(), badge: '前 5', showCount: true },
+        favorites: { keys: state.favorites.slice(), badge: state.favorites.length + ' 项', showCount: false },
+        recent: { keys: state.recentTemplates.slice(0, 5), badge: '最近 5 个', showCount: false }
+      };
+      QUICK_IDS.forEach(function (id) {
+        var meta = QUICK_META[id];
+        var config = groups[id];
+        var open = state.quickOpen[id] !== false;
+        var section = document.createElement('section');
+        section.className = 'tpl-quick-group';
+        section.dataset.quick = id;
+        section.dataset.open = String(open);
+
+        var head = document.createElement('button');
+        head.type = 'button';
+        head.className = 'tpl-quick-head';
+        head.setAttribute('aria-expanded', String(open));
+        head.setAttribute('aria-controls', 'tpl-quick-body-' + id);
+        head.innerHTML =
+          '<span class="tpl-quick-caret">' + SL.icon('chevron-right') + '</span>' +
+          '<span class="tpl-quick-icon">' + SL.icon(meta.icon) + '</span>' +
+          '<span class="tpl-quick-title">' + SL.escapeHtml(meta.title) + '</span>' +
+          '<span class="tpl-quick-badge">' + SL.escapeHtml(config.badge) + '</span>';
+
+        var body = document.createElement('div');
+        body.className = 'tpl-quick-body';
+        body.id = 'tpl-quick-body-' + id;
+        if (!config.keys.length) {
+          var empty = document.createElement('p');
+          empty.className = 'tpl-quick-empty';
+          empty.textContent = meta.empty;
+          body.appendChild(empty);
+        } else {
+          var list = document.createElement('div');
+          list.className = 'template-items tpl-quick-items';
+          config.keys.forEach(function (key) {
+            var item = SL.templates.get(key);
+            if (!item) return;
+            list.appendChild(createTemplateItem(item, {
+              compact: true,
+              count: config.showCount ? state.usageCounts[key] : 0
+            }));
+          });
+          body.appendChild(list);
+        }
+        section.appendChild(head);
+        section.appendChild(body);
+        refs.templateQuick.appendChild(section);
+      });
+      refs.templateQuick.hidden = refs.templateFilter.value.trim() !== '';
+    }
+
     function renderTemplates() {
-      refs.templateContainer.innerHTML = '';
+      refs.templateList.innerHTML = '';
       categories.forEach(function (category) {
         var isOpen = state.openCategories.indexOf(category.id) !== -1;
         var section = document.createElement('section');
@@ -658,23 +850,16 @@
         var items = document.createElement('div');
         items.className = 'template-items';
         category.items.forEach(function (item) {
-          var button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'tpl-btn';
-          button.dataset.template = item.key;
-          button.dataset.searchText = [item.label, item.hint || '', item.key, category.title].join(' ').toLowerCase();
-          button.title = item.label + (item.hint ? ' — ' + item.hint : '');
-          button.innerHTML = '<span class="tpl-btn-main">' + SL.escapeHtml(item.label) + '</span>' +
-            (item.hint ? '<span class="tpl-btn-hint">' + SL.escapeHtml(item.hint) + '</span>' : '');
-          items.appendChild(button);
+          items.appendChild(createTemplateItem(item, { categoryTitle: category.title }));
         });
         body.appendChild(items);
         section.appendChild(head);
         section.appendChild(body);
-        refs.templateContainer.appendChild(section);
+        refs.templateList.appendChild(section);
       });
       refs.templateCount.textContent = SL.templates.count() + ' 项';
       refs.templatesRailInfo.textContent = SL.templates.count() + ' 项 · 点击展开';
+      renderQuickTemplates();
       if (typeof applyTemplateFilter === 'function') applyTemplateFilter();
     }
 
@@ -695,6 +880,23 @@
     refs.templateContainer.addEventListener('click', function (event) {
       var target = event.target;
       if (!target || typeof target.closest !== 'function') return;
+      var favorite = target.closest('.tpl-fav-btn');
+      if (favorite) {
+        toggleFavorite(favorite.dataset.template);
+        return;
+      }
+      var quickHead = target.closest('.tpl-quick-head');
+      if (quickHead) {
+        var quickSection = quickHead.closest('.tpl-quick-group');
+        if (!quickSection) return;
+        var quickId = quickSection.dataset.quick;
+        var nextOpen = state.quickOpen[quickId] === false;
+        state.quickOpen[quickId] = nextOpen;
+        quickSection.dataset.open = String(nextOpen);
+        quickHead.setAttribute('aria-expanded', String(nextOpen));
+        savePrefs();
+        return;
+      }
       var head = target.closest('.tpl-cat-head');
       if (head) {
         if (refs.templateContainer.classList.contains('is-filtering')) return;
@@ -716,11 +918,15 @@
       var filtering = query !== '';
       var totalMatches = 0;
       refs.templateContainer.classList.toggle('is-filtering', filtering);
+      refs.templateQuick.hidden = filtering;
       refs.clearTemplateFilter.hidden = !filtering;
       SL.$$('.tpl-cat', refs.templateContainer).forEach(function (section) {
         var matches = 0;
-        SL.$$('.tpl-btn', section).forEach(function (button) {
+        SL.$$('.tpl-item', section).forEach(function (item) {
+          var button = item.querySelector('.tpl-btn');
+          if (!button) return;
           var hit = !filtering || (button.dataset.searchText || '').indexOf(query) !== -1;
+          item.hidden = !hit;
           button.hidden = !hit;
           if (hit) matches++;
         });
@@ -797,6 +1003,16 @@
       };
     }
 
+    function recordTemplateUse(key) {
+      if (!SL.templates.get(key)) return;
+      state.usageCounts[key] = (state.usageCounts[key] || 0) + 1;
+      state.recentTemplates = [key].concat(state.recentTemplates.filter(function (item) {
+        return item !== key;
+      })).slice(0, 5);
+      savePrefs();
+      renderQuickTemplates();
+    }
+
     async function runTemplate(key, button) {
       if (templateBusy) {
         SL.toast('上一个模板还在处理中，请稍候再试', 'info');
@@ -817,6 +1033,7 @@
         var result = await template.run(buildContext());
         if (typeof result === 'string') result = { text: result };
         result = result || {};
+        recordTemplateUse(key);
         if (typeof result.text === 'string') applyProcessed(result.text);
         if (result.message) SL.toast(result.message, result.type || 'success');
         else if (typeof result.text === 'string') SL.toast('处理完成，结果已写入 3 号文本框', 'success');

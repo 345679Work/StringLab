@@ -599,6 +599,15 @@
   scrollbar-gutter: stable;
 }
 
+.templates-inner .template-quick,
+.templates-inner .template-category-list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .tpl-cat {
   flex: none;
   overflow: hidden;
@@ -720,6 +729,213 @@
 
 .template-cats.is-filtering .tpl-cat-head {
   cursor: default;
+}
+
+/* 常用 / 收藏 / 最近使用：紧凑快捷区与收藏按钮 */
+.tpl-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.templates-inner .tpl-item .tpl-btn {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.tpl-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  margin-top: 5px;
+  color: var(--muted);
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.tpl-fav-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.tpl-fav-btn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tpl-fav-btn[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: rgba(var(--accent-rgb), 0.3);
+}
+
+.tpl-fav-btn .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.tpl-fav-btn[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+.tpl-quick-group {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  background: rgba(var(--accent-rgb), 0.035);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.tpl-quick-group[data-open="true"] {
+  border-color: var(--border-strong);
+}
+
+.tpl-quick-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 8px;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  transition: background 0.15s ease;
+}
+
+.tpl-quick-head:hover {
+  background: rgba(var(--accent-rgb), 0.045);
+}
+
+.tpl-quick-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  border-radius: 6px;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.tpl-quick-caret .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.tpl-quick-group[data-open="true"] .tpl-quick-caret {
+  color: var(--accent);
+  background: var(--accent-soft);
+  transform: rotate(90deg);
+}
+
+.tpl-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.tpl-quick-icon .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.tpl-quick-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.tpl-quick-badge {
+  flex: none;
+  padding: 1px 6px;
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.tpl-quick-body {
+  padding: 0 7px 8px;
+}
+
+.tpl-quick-group[data-open="false"] .tpl-quick-body {
+  display: none;
+}
+
+.tpl-quick-items {
+  gap: 4px;
+}
+
+.templates-inner .tpl-quick-items .tpl-btn {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  min-height: 0;
+  font-size: 11.5px;
+  border-radius: 7px;
+}
+
+.tpl-quick-items .tpl-btn-main {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.tpl-quick-count {
+  flex: none;
+  padding: 1px 5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.tpl-quick-items .tpl-fav-btn {
+  width: 24px;
+  height: 24px;
+  margin-top: 3px;
+}
+
+.tpl-quick-empty {
+  margin: 0 1px 1px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 /* --------------------------------------------------------------------------

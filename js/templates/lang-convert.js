@@ -11,7 +11,7 @@
   SL.templates.defineCategory({
     id: C,
     title: '不同语言字典 / 列表转换',
-    desc: 'ThinkPHP dump → 统一 JSON → Python / JavaScript / PHP / Go',
+    desc: 'ThinkPHP dump / 请求响应头 → JSON → Python / JavaScript / PHP / Go',
     icon: 'braces',
     defaultOpen: false
   });
@@ -669,8 +669,97 @@
     throw new Error('无法转换为 Go 字面量：包含不支持的值类型');
   }
 
+  /* ------------------------------------------------------------------------
+   * 浏览器请求头 / 响应头 → JSON
+   * 支持 HTTP/1.x 请求行、响应状态行、仅 Header、HTTP/2 伪 Header、折行与重复 Header。
+   * ---------------------------------------------------------------------- */
+
+  function parseHttpHeaders(text) {
+    var raw = String(text == null ? '' : text).replace(/^\uFEFF/, '');
+    var lines = raw.split(/\r\n|\n|\r/);
+    var result = { headers: Object.create(null) };
+    var seenContent = false;
+    var seenHeader = false;
+    var currentName = null;
+
+    function appendHeader(name, value) {
+      var existing = result.headers[name];
+      if (existing === undefined) result.headers[name] = value;
+      else if (Array.isArray(existing)) existing.push(value);
+      else result.headers[name] = [existing, value];
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (line.trim() === '') continue;
+      if (!seenContent) {
+        seenContent = true;
+        var first = line.trim();
+        var responseMatch = /^(HTTP\/\d+(?:\.\d+)?)\s+(\d{3})(?:\s+(.*))?$/.exec(first);
+        if (responseMatch) {
+          result.httpVersion = responseMatch[1];
+          result.statusCode = Number(responseMatch[2]);
+          result.statusText = responseMatch[3] || '';
+          continue;
+        }
+        var requestMatch = /^([!#$%&'*+\-.^_`|~0-9A-Za-z]+)\s+(\S+)\s+(HTTP\/\d+(?:\.\d+)?)$/.exec(first);
+        if (requestMatch) {
+          result.method = requestMatch[1];
+          result.url = requestMatch[2];
+          result.httpVersion = requestMatch[3];
+          continue;
+        }
+      }
+      if (/^[ \t]/.test(line)) {
+        if (!currentName) throw new Error('HTTP Header 解析失败：第 ' + (i + 1) + ' 行是续行，但前面没有可续接的 Header');
+        var existing = result.headers[currentName];
+        var continuation = line.trim();
+        if (Array.isArray(existing)) existing[existing.length - 1] += ' ' + continuation;
+        else result.headers[currentName] = existing + ' ' + continuation;
+        continue;
+      }
+      var trimmed = line.trim();
+      var name;
+      var value;
+      var pseudo = /^(:[A-Za-z0-9-]+)\s*:\s*([\s\S]*)$/.exec(trimmed);
+      if (pseudo) {
+        name = pseudo[1];
+        value = pseudo[2].trim();
+      } else {
+        var colon = trimmed.indexOf(':');
+        if (colon <= 0) {
+          throw new Error('HTTP Header 解析失败：第 ' + (i + 1) + ' 行无法识别为请求行、状态行或 Header “' + trimmed.slice(0, 60) + '”');
+        }
+        name = trimmed.slice(0, colon).trim();
+        if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name)) {
+          throw new Error('HTTP Header 解析失败：第 ' + (i + 1) + ' 行的 Header 名称无效 “' + name.slice(0, 60) + '”');
+        }
+        value = trimmed.slice(colon + 1).trim();
+      }
+      appendHeader(name, value);
+      currentName = name;
+      seenHeader = true;
+    }
+
+    if (!seenContent) throw new Error('请求 / 响应头为空：请粘贴 Chrome DevTools 中复制的请求头或响应头');
+    if (!seenHeader) throw new Error('没有识别到任何 Header：请检查粘贴内容是否包含 “Header-Name: value”');
+    var ordered = {};
+    if (result.method) {
+      ordered.method = result.method;
+      ordered.url = result.url;
+      ordered.httpVersion = result.httpVersion;
+    } else if (result.statusCode !== undefined) {
+      ordered.httpVersion = result.httpVersion;
+      ordered.statusCode = result.statusCode;
+      ordered.statusText = result.statusText;
+    }
+    ordered.headers = result.headers;
+    return ordered;
+  }
+
   SL.LangConvert = {
     parseThinkPhp: parseThinkPhp,
+    parseHttpHeaders: parseHttpHeaders,
     toPython: function (value) { return pythonValue(value, 0); },
     toJavaScript: function (value) { return javascriptValue(value, 0); },
     toPhp: function (value) { return phpValue(value, 0); },
@@ -684,6 +773,16 @@
   add('thinkphp-to-json', 'ThinkPHP dump → JSON', '兼容 array (size=N) / var_dump / array:N', function (ctx) {
     var value = SL.LangConvert.parseThinkPhp(ctx.text);
     return { text: SL.toJsonText(value, 4), message: 'ThinkPHP dump 已解析并统一输出为 JSON（缩进 4）' };
+  });
+
+  add('headers-to-json', '请求 / 响应头 → JSON', '自动识别请求行 / 状态行 · 重复 Header 存为数组', function (ctx) {
+    var parsed = SL.LangConvert.parseHttpHeaders(ctx.text);
+    var names = Object.keys(parsed.headers);
+    var headerCount = names.reduce(function (sum, name) {
+      return sum + (Array.isArray(parsed.headers[name]) ? parsed.headers[name].length : 1);
+    }, 0);
+    var kind = parsed.method ? '请求头' : (parsed.statusCode !== undefined ? '响应头' : ' Header');
+    return { text: SL.toJsonText(parsed, 2), message: '已将浏览器' + kind + '转换为 JSON（' + headerCount + ' 个 Header）' };
   });
 
   add('json-to-python', 'JSON → Python 字典 / 列表', 'None · True / False · 缩进 4', function (ctx) {

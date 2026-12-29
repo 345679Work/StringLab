@@ -8,7 +8,7 @@
   SL.templates.defineCategory({
     id: C,
     title: '数据处理',
-    desc: '求和、去重、升序 / 降序、与 1 号辅助文本求交集 / 并集 / 差集',
+    desc: '求和、去重、排序、集合运算，以及删除空行 / 行尾空格',
     icon: 'database',
     defaultOpen: false
   });
@@ -84,5 +84,16 @@
     var setB = new Set(b);
     var result = SL.uniquePreserve(a.filter(function (item) { return !setB.has(item); }));
     return { text: result.join('\n'), message: result.length ? '差集共 ' + result.length + ' 项（保留原始中不在辅助里的项）' : '差集为空：原始数据的所有项都出现在辅助文本中' };
+  });
+
+  add('remove-empty-lines', '删除空行', '移除空行与只含空格 / 制表符的行', function (ctx) {
+    var lines = ctx.text.split(/\r?\n/);
+    var kept = lines.filter(function (line) { return line.trim() !== ''; });
+    return { text: kept.join('\n'), message: '已删除 ' + (lines.length - kept.length) + ' 个空行（含只含空白的行）' };
+  });
+
+  add('trim-line-end-spaces', '删除行收尾空格', '移除每行末尾的空格与制表符，保留空行与换行', function (ctx) {
+    var result = ctx.text.replace(/[ \t]+(?=\r?(?:\n|$))/g, '');
+    return { text: result, message: '已移除每行末尾的空格与制表符' };
   });
 })(typeof window !== 'undefined' ? window : globalThis);

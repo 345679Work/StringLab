@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const nodeCrypto = require('node:crypto');
 
 const root = path.join(__dirname, '..');
 const sandbox = {
@@ -27,11 +28,12 @@ function load(relativePath) {
 
 load('vendor/opencc.js');
 load('js/common.js');
+load('js/hash.js');
 load('js/images.js');
 load('js/diff.js');
 load('js/search.js');
 [
-  'encoding.js', 'quick-replace.js', 'lang-convert.js', 'code-style.js',
+  'encoding.js', 'hash.js', 'quick-replace.js', 'lang-convert.js', 'code-style.js',
   'formatters.js', 'text.js', 'data.js'
 ].forEach((name) => load('js/templates/' + name));
 
@@ -391,11 +393,11 @@ async function runTemplate(key, original, extra) {
 
   console.log('\n模板注册表与模板执行');
 
-  await test('七类模板全部注册，ID 不重复', () => {
-    assert.equal(SL.templates.categories().length, 7);
+  await test('八类模板全部注册，ID 不重复', () => {
+    assert.equal(SL.templates.categories().length, 8);
     const ids = SL.templates.categories().map((cat) => cat.id);
-    assert.deepEqual(plain(ids), ['encoding', 'quick', 'lang', 'code-style', 'formatters', 'text', 'data']);
-    assert.equal(SL.templates.count(), 12 + 4 + 5 + 8 + 8 + 14 + 7);
+    assert.deepEqual(plain(ids), ['encoding', 'hash', 'quick', 'lang', 'code-style', 'formatters', 'text', 'data']);
+    assert.equal(SL.templates.count(), 12 + 5 + 4 + 6 + 8 + 8 + 14 + 9);
   });
 
   await test('编码类模板往返', async () => {
@@ -414,6 +416,17 @@ async function runTemplate(key, original, extra) {
     r = await runTemplate('encoding/html-encode', text);
     assert.equal((await runTemplate('encoding/html-decode', r.text)).text, text);
     await assert.rejects(() => runTemplate('encoding/url-decode', '%E4%ZZ'), /URL 解码失败/);
+  });
+
+  await test('哈希模板：MD5 / SHA-1 / SHA-256 / SHA-384 / SHA-512 与 Node crypto 一致', async () => {
+    const samples = ['abc', '你好, 😀 hash\n第二行', '', 'a'.repeat(1000)];
+    for (const name of ['md5', 'sha1', 'sha256', 'sha384', 'sha512']) {
+      for (const text of samples) {
+        const expected = nodeCrypto.createHash(name).update(text, 'utf8').digest('hex');
+        assert.equal(SL.Hash[name](text), expected, name + ' 摘要应与 Node crypto 一致');
+        assert.equal((await runTemplate('hash/' + name, text)).text, expected, name + ' 模板输出应正确');
+      }
+    }
   });
 
   await test('快速搜索 / 替换模板', async () => {
@@ -443,6 +456,64 @@ async function runTemplate(key, original, extra) {
     r = await runTemplate('lang/thinkphp-to-json', "array(2) {\n  [\"a\"]=> int(1)\n  [\"b\"]=> array(1) { [0]=> string(1) \"x\" }\n}");
     assert.deepEqual(JSON.parse(r.text), { a: 1, b: ['x'] });
     await assert.rejects(() => runTemplate('lang/json-to-python', '{bad json}'), /JSON 解析失败/);
+  });
+
+  await test('浏览器请求 / 响应头 → JSON：请求行、状态行、重复 Header、伪 Header 与折行', async () => {
+    const request = [
+      'GET /api/member/get_info HTTP/1.1',
+      'Accept: */*',
+      'Accept-Encoding: gzip, deflate, br, zstd',
+      'Accept-Language: zh-CN,zh;q=0.9',
+      'Cache-Control: no-cache',
+      'Connection: keep-alive',
+      'Host: jandan.net',
+      'Pragma: no-cache',
+      'Referer: https://jandan.net/',
+      'Sec-Fetch-Dest: empty',
+      'Sec-Fetch-Mode: cors',
+      'Sec-Fetch-Site: same-origin',
+      'User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+      'sec-ch-ua: "Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"',
+      'sec-ch-ua-mobile: ?0',
+      'sec-ch-ua-platform: "Windows"',
+      'x-requested-with: XMLHttpRequest'
+    ].join('\n');
+    const parsed = plain(SL.LangConvert.parseHttpHeaders(request));
+    assert.equal(parsed.method, 'GET');
+    assert.equal(parsed.url, '/api/member/get_info');
+    assert.equal(parsed.httpVersion, 'HTTP/1.1');
+    assert.equal(Object.keys(parsed.headers).length, 16);
+    assert.equal(parsed.headers.Host, 'jandan.net');
+    assert.equal(parsed.headers['sec-ch-ua'], '"Google Chrome";v="159", "Not/A)Brand";v="8", "Chromium";v="159"');
+    assert.equal(parsed.headers.Referer, 'https://jandan.net/');
+    assert.equal(parsed.headers['x-requested-with'], 'XMLHttpRequest');
+    const requestJson = await runTemplate('lang/headers-to-json', request);
+    assert.deepEqual(JSON.parse(requestJson.text), parsed);
+    assert.match(requestJson.message, /请求头.*16 个 Header/);
+
+    const response = 'HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\nSet-Cookie: a=1; Path=/\nSet-Cookie: b=2; Path=/\nX-Test: one\r\n';
+    const parsedResponse = plain(SL.LangConvert.parseHttpHeaders(response));
+    assert.equal(parsedResponse.statusCode, 200);
+    assert.equal(parsedResponse.statusText, 'OK');
+    assert.equal(parsedResponse.headers['Content-Type'], 'text/html; charset=utf-8');
+    assert.deepEqual(parsedResponse.headers['Set-Cookie'], ['a=1; Path=/', 'b=2; Path=/']);
+
+    const onlyHeaders = plain(SL.LangConvert.parseHttpHeaders('Host: example.com\nAccept: */*\nEmpty:\n'));
+    assert.equal(onlyHeaders.method, undefined);
+    assert.equal(onlyHeaders.headers.Host, 'example.com');
+    assert.equal(onlyHeaders.headers.Empty, '');
+
+    const h2 = plain(SL.LangConvert.parseHttpHeaders(':authority: example.com\n:method: GET\n:path: /\n:scheme: https\nuser-agent: test\n'));
+    assert.equal(h2.headers[':authority'], 'example.com');
+    assert.equal(h2.headers[':path'], '/');
+    assert.equal(h2.headers['user-agent'], 'test');
+
+    const folded = plain(SL.LangConvert.parseHttpHeaders('HTTP/1.1 200 OK\nX-Long: first\n  second\n\tthird\n'));
+    assert.equal(folded.headers['X-Long'], 'first second third');
+
+    assert.throws(() => SL.LangConvert.parseHttpHeaders(''), /为空/);
+    assert.throws(() => SL.LangConvert.parseHttpHeaders('GET / HTTP/1.1\nbroken line'), /第 2 行/);
+    assert.throws(() => SL.LangConvert.parseHttpHeaders('HTTP/1.1 200 OK'), /没有识别到任何 Header/);
   });
 
   await test('代码风格 / JSON 格式化模板', async () => {
@@ -481,6 +552,13 @@ async function runTemplate(key, original, extra) {
     await assert.rejects(() => runTemplate('data/difference', 'abc', { helper: ',', delimiters: [','] }), /辅助文本框没有可用数据项/);
     const emptySum = await runTemplate('data/sum', 'a,b', { delimiters: [','] }).then(() => null, (error) => error);
     assert.match(emptySum.message, /没有可求和的数值/);
+  });
+
+  await test('数据处理：删除空行与删除行收尾空格', async () => {
+    assert.equal((await runTemplate('data/remove-empty-lines', 'a\n\n  \n\tb \r\nc')).text, 'a\n\tb \nc');
+    assert.equal((await runTemplate('data/remove-empty-lines', '\n \n\t\n')).text, '');
+    assert.equal((await runTemplate('data/trim-line-end-spaces', 'a  \n  \nb\t\t\nc \r\nd\t\r\n')).text, 'a\n\nb\nc\r\nd\r\n');
+    assert.equal((await runTemplate('data/trim-line-end-spaces', 'no trailing spaces')).text, 'no trailing spaces');
   });
 
   await test('字符串生成二维码 / 条形码的输入校验', async () => {

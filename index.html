@@ -66,6 +66,9 @@
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
     <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.1a2.7 2.7 0 1 1 4.4 2c-.9.7-1.8 1.2-1.8 2.5"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2 7.5 14 3 9.6l6.2-.9L12 3Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-hash" viewBox="0 0 24 24"><path d="M9 3 7 21M17 3l-2 18M4 9h16M3 15h16"/></symbol>
   </svg>
 
   <div class="page-shell">
@@ -95,7 +98,7 @@
             <div class="layer-title">
               <span class="layer-no">03</span>
               <h2 id="templatesTitle">操作模板</h2>
-              <button type="button" class="help-btn" data-help="点击模板：读取 2 号“原始数据”框并处理，文本结果写入 3 号“处理后数据”框；集合类模板会读取 1 号辅助框。&#10;“筛选模板”按名称、提示或类别实时过滤，命中的分类会临时展开，不影响原本的展开状态；× 或 Esc 清空。&#10;点击分类标题可展开 / 收起该分类；标题右侧按钮可把左栏收成窄条。常用 / 收藏模板将在后续版本加入。" aria-label="操作模板说明"><svg class="icon"><use href="#i-help"></use></svg></button>
+              <button type="button" class="help-btn" data-help="点击模板：读取 2 号“原始数据”框并处理，文本结果写入 3 号“处理后数据”框；集合类模板会读取 1 号辅助框。&#10;“筛选模板”按名称、提示或类别实时过滤，命中的分类会临时展开，不影响原本的展开状态；× 或 Esc 清空；筛选时会暂时隐藏常用 / 收藏 / 最近。&#10;点击分类标题可展开 / 收起该分类；标题右侧按钮可把左栏收成窄条。&#10;每个模板右侧 ☆ 可收藏 / 取消收藏；常用模板按成功使用次数取前 5 个，最近使用保留最近成功使用的 5 个；这些记录会保存在当前浏览器中。" aria-label="操作模板说明"><svg class="icon"><use href="#i-help"></use></svg></button>
               <span class="count-badge" id="templateCount">0 项</span>
             </div>
             <button type="button" class="icon-btn col-collapse-btn" id="collapseTemplatesBtn" title="收起左栏，把空间让给文本工作区" aria-label="收起操作模板库" aria-expanded="true" aria-controls="templatesInner"><svg class="icon"><use href="#i-chevrons-left"></use></svg></button>
@@ -115,7 +118,10 @@
             </div>
             <p id="templateFilterInfo" class="filter-info" hidden></p>
           </div>
-          <div id="templateCategories" class="template-cats"></div>
+          <div id="templateCategories" class="template-cats">
+            <div id="templateQuick" class="template-quick" aria-label="常用、收藏与最近使用模板"></div>
+            <div id="templateCategoryList" class="template-category-list"></div>
+          </div>
         </div>
       </section>
 
@@ -428,11 +434,13 @@
 
   <!-- 公共工具与差异算法 -->
   <script src="js/common.js"></script>
+  <script src="js/hash.js"></script>
   <script src="js/diff.js"></script>
   <!-- 搜索 / 替换控制器 -->
   <script src="js/search.js"></script>
   <!-- 各模板类别（每个类别一个文件） -->
   <script src="js/templates/encoding.js"></script>
+  <script src="js/templates/hash.js"></script>
   <script src="js/templates/quick-replace.js"></script>
   <script src="js/templates/lang-convert.js"></script>
   <script src="js/templates/code-style.js"></script>
